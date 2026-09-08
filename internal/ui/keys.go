@@ -4,15 +4,16 @@ import "github.com/charmbracelet/bubbles/key"
 
 // keyMap holds tasq's app-level keybindings — the ones layered on top of
 // list.Model's own navigation/filter/quit bindings, which are used as-is.
-// More bindings are added here as later commits introduce them (edit,
-// delete, toggle, theme, sort, filter, help); ShortHelp/FullHelp are
-// revisited in the help-overlay commit.
+// More bindings are added here as later commits introduce them (theme,
+// help); ShortHelp/FullHelp are revisited in the help-overlay commit.
 type keyMap struct {
-	New    key.Binding
-	Edit   key.Binding
-	Delete key.Binding
-	Toggle key.Binding
-	Sort   key.Binding
+	New       key.Binding
+	Edit      key.Binding
+	Delete    key.Binding
+	Toggle    key.Binding
+	Sort      key.Binding
+	Filter    key.Binding
+	FilterTag key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -37,15 +38,23 @@ func newKeyMap() keyMap {
 			key.WithKeys("s"),
 			key.WithHelp("s", "cycle sort"),
 		),
+		Filter: key.NewBinding(
+			key.WithKeys("f"),
+			key.WithHelp("f", "cycle project filter"),
+		),
+		FilterTag: key.NewBinding(
+			key.WithKeys("F"),
+			key.WithHelp("F", "cycle tag filter"),
+		),
 	}
 }
 
 // ShortHelp returns keybindings to show in a one-line mini help view.
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.New, k.Edit, k.Delete, k.Toggle, k.Sort}
+	return []key.Binding{k.New, k.Edit, k.Delete, k.Toggle, k.Sort, k.Filter, k.FilterTag}
 }
 
 // FullHelp returns keybindings grouped into columns for a full help view.
 func (k keyMap) FullHelp() [][]key.Binding {
-	return [][]key.Binding{{k.New, k.Edit, k.Delete, k.Toggle, k.Sort}}
+	return [][]key.Binding{{k.New, k.Edit, k.Delete, k.Toggle, k.Sort, k.Filter, k.FilterTag}}
 }

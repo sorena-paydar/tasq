@@ -10,13 +10,29 @@ func (m Model) View() string {
 	case screenConfirmDelete:
 		body = m.confirmDeleteView()
 	default:
-		body = m.list.View() + "\n" + m.styles.Dim.Render(fmt.Sprintf("sort: %s (s to change)", m.sort))
+		body = m.list.View() + "\n" + m.styles.Dim.Render(m.statusLine())
 	}
 
 	if m.err != nil {
 		return fmt.Sprintf("tasq: %v\n\n%s", m.err, body)
 	}
 	return body
+}
+
+// statusLine summarizes the active sort mode and any project/tag filter.
+func (m Model) statusLine() string {
+	line := fmt.Sprintf("sort: %s (s)", m.sort)
+	if m.filter.Project != "" {
+		line += fmt.Sprintf("  ·  project: %s (f)", m.filter.Project)
+	} else {
+		line += "  ·  project: all (f)"
+	}
+	if m.filter.Tag != "" {
+		line += fmt.Sprintf("  ·  tag: %s (F)", m.filter.Tag)
+	} else {
+		line += "  ·  tag: all (F)"
+	}
+	return line
 }
 
 func (m Model) confirmDeleteView() string {

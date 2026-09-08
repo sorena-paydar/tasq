@@ -87,6 +87,16 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.sort = nextSortMode(m.sort)
 			m.rebuildItems()
 			return m, nil
+
+		case key.Matches(msg, m.keys.Filter):
+			m.filter.Project = nextFilterValue(distinctProjects(m.tasks), m.filter.Project)
+			m.rebuildItems()
+			return m, nil
+
+		case key.Matches(msg, m.keys.FilterTag):
+			m.filter.Tag = nextFilterValue(distinctTags(m.tasks), m.filter.Tag)
+			m.rebuildItems()
+			return m, nil
 		}
 	}
 

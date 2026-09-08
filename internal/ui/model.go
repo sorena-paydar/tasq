@@ -33,6 +33,10 @@ type Model struct {
 	// sort is the active display order for the list screen; model.SortByCreated
 	// (the zero value) is the default.
 	sort model.SortMode
+	// filter selects which tasks are visible on the list screen; project/tag
+	// cycle via keybindings, ShowDone defaults to true so completed tasks
+	// stay visible (struck through) unless the user hides them.
+	filter model.FilterOptions
 
 	tasks []model.Task
 	// err holds the most recent load/save/validation error, surfaced as a
@@ -55,6 +59,7 @@ func New(st *store.Store) Model {
 		styles: NewStyles(theme),
 		keys:   newKeyMap(),
 		screen: screenList,
+		filter: model.FilterOptions{ShowDone: true},
 	}
 }
 

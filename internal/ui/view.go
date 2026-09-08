@@ -48,7 +48,8 @@ func (m Model) renderFrame(content string) string {
 
 // statusLine summarizes the active sort mode and any project/tag filter.
 func (m Model) statusLine() string {
-	line := fmt.Sprintf("sort: %s (s)", m.sort)
+	line := "n new task"
+	line += fmt.Sprintf("  ·  sort: %s (s)", m.sort)
 	if m.filter.Project != "" {
 		line += fmt.Sprintf("  ·  project: %s (f)", m.filter.Project)
 	} else {

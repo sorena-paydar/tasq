@@ -274,7 +274,11 @@ func (f formModel) View(styles Styles) string {
 	b.WriteString(f.renderField("Notes", fieldNotes, ""))
 	b.WriteString(f.notes.View())
 
-	b.WriteString("\n\ntab/shift+tab move · ctrl+s save · esc cancel")
+	saveHint := "enter/ctrl+s save"
+	if f.focus == fieldNotes {
+		saveHint = "enter newline · ctrl+s save"
+	}
+	b.WriteString("\n\ntab/shift+tab move · " + saveHint + " · esc cancel")
 	return b.String()
 }
 

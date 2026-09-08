@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/bubbles/list"
+	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/sorena-paydar/tasq/internal/config"
 	"github.com/sorena-paydar/tasq/internal/model"
@@ -108,5 +109,65 @@ func TestThemeKeyCyclesAndTriggersSave(t *testing.T) {
 	}
 	if cmd == nil {
 		t.Error("expected a save command after cycling theme")
+	}
+}
+
+// TestCreateTaskViaEnterEndToEnd drives the full n -> type -> enter flow
+// through Update, the same path the real program takes. Regression test
+// for a bug where pressing Enter after typing a title did nothing:
+// textinput.Model has no built-in handling for Enter, so only ctrl+s used
+// to submit the form, which most users never discover.
+func TestCreateTaskViaEnterEndToEnd(t *testing.T) {
+	st := newTestStore(t)
+	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"))
+
+	newModel, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m = newModel.(Model)
+
+	newModel, _ = m.Update(keyMsg("n"))
+	m = newModel.(Model)
+	if m.screen != screenForm {
+		t.Fatalf("screen after 'n' = %v, want screenForm", m.screen)
+	}
+
+	for _, r := range "buy milk" {
+		newModel, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = newModel.(Model)
+	}
+
+	newModel, _ = m.Update(keyMsg("enter"))
+	m = newModel.(Model)
+
+	if m.screen != screenList {
+		t.Errorf("screen after enter = %v, want screenList", m.screen)
+	}
+	if len(m.tasks) != 1 || m.tasks[0].Title != "buy milk" {
+		t.Fatalf("tasks = %v, want one task titled %q", m.tasks, "buy milk")
+	}
+	if m.err != nil {
+		t.Errorf("unexpected error after submitting via enter: %v", m.err)
+	}
+}
+
+// TestFormNotesFieldEnterInsertsNewlineNotSubmit ensures the enter-submits
+// shortcut doesn't break the one field where Enter has its own obvious
+// meaning: adding a newline in the notes textarea.
+func TestFormNotesFieldEnterInsertsNewlineNotSubmit(t *testing.T) {
+	m := Model{form: newFormModel(), screen: screenForm}
+	m.form.title.SetValue("a task")
+	m.form.advanceFocus(1) // title -> project
+	m.form.advanceFocus(1) // project -> tags
+	m.form.advanceFocus(1) // tags -> priority
+	m.form.advanceFocus(1) // priority -> dueDate
+	m.form.advanceFocus(1) // dueDate -> notes
+	if m.form.focus != fieldNotes {
+		t.Fatalf("focus = %v, want fieldNotes", m.form.focus)
+	}
+
+	newModel, _ := m.updateForm(keyMsg("enter"))
+	m = newModel.(Model)
+
+	if m.screen != screenForm {
+		t.Errorf("screen after enter in notes = %v, want screenForm (should not submit)", m.screen)
 	}
 }

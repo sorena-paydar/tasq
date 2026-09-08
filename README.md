@@ -77,8 +77,9 @@ cursor, `space`/`enter` toggles a subtask done, `n` adds a new one, `d`
 removes the selected one, `esc` goes back.
 
 Inside the add/edit form: `tab`/`shift+tab` move between fields, `←`/`→`
-cycle the priority field, `ctrl+s` saves, `esc` cancels. The due date field
-accepts `YYYY-MM-DD`, `today`, `tomorrow`, or `+Nd` (N days from today).
+cycle the priority field, `enter` saves (except in Notes, where it inserts
+a newline — use `ctrl+s` there), `esc` cancels. The due date field accepts
+`YYYY-MM-DD`, `today`, `tomorrow`, or `+Nd` (N days from today).
 
 ## Themes
 

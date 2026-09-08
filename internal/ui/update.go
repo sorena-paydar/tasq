@@ -156,24 +156,40 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case "ctrl+s":
-		task, err := m.form.Build()
-		if err != nil {
-			m.err = err
-			return m, nil
+		return m.submitForm()
+
+	case "enter":
+		// textinput.Model has no built-in behavior for Enter, so without
+		// this a form full of single-line fields would submit on nothing
+		// but ctrl+s — easy to miss. Notes is the one field where Enter
+		// has an obvious meaning of its own (a newline in the textarea),
+		// so it's excluded here and still saved via ctrl+s.
+		if m.form.focus != fieldNotes {
+			return m.submitForm()
 		}
-		if i := m.taskIndex(task.ID); i >= 0 {
-			m.tasks[i] = task
-		} else {
-			m.tasks = append(m.tasks, task)
-		}
-		m.rebuildItems()
-		m.screen = screenList
-		m.err = nil
-		return m, m.saveTasks
 	}
 
 	cmd := m.form.Update(msg)
 	return m, cmd
+}
+
+// submitForm validates and builds a task from the form, then adds/updates
+// it in m.tasks and persists.
+func (m Model) submitForm() (tea.Model, tea.Cmd) {
+	task, err := m.form.Build()
+	if err != nil {
+		m.err = err
+		return m, nil
+	}
+	if i := m.taskIndex(task.ID); i >= 0 {
+		m.tasks[i] = task
+	} else {
+		m.tasks = append(m.tasks, task)
+	}
+	m.rebuildItems()
+	m.screen = screenList
+	m.err = nil
+	return m, m.saveTasks
 }
 
 // updateConfirmDelete handles key messages while the delete confirmation

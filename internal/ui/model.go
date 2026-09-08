@@ -8,16 +8,29 @@ import (
 	"github.com/sorena-paydar/tasq/internal/store"
 )
 
-// Model is tasq's root Bubble Tea model. Forms and the rest of the app's
-// screens are wired in over subsequent commits.
+// screen identifies which of tasq's screens is currently active.
+type screen int
+
+const (
+	screenList screen = iota
+	screenForm
+)
+
+// Model is tasq's root Bubble Tea model. Editing, deletion, and the rest
+// of the app's screens are wired in over subsequent commits.
 type Model struct {
-	list  list.Model
-	store *store.Store
-	theme Theme
+	list   list.Model
+	store  *store.Store
+	theme  Theme
+	styles Styles
+	keys   keyMap
+
+	screen screen
+	form   formModel
 
 	tasks []model.Task
-	// err holds the most recent load/save error, surfaced as a status line
-	// rather than crashing the program.
+	// err holds the most recent load/save/validation error, surfaced as a
+	// status line rather than crashing the program.
 	err error
 }
 
@@ -29,13 +42,25 @@ func New(st *store.Store) Model {
 	l := list.New(nil, newTaskDelegate(theme), 0, 0)
 	l.Title = "tasq"
 
-	return Model{list: l, store: st, theme: theme}
+	return Model{
+		list:   l,
+		store:  st,
+		theme:  theme,
+		styles: NewStyles(theme),
+		keys:   newKeyMap(),
+		screen: screenList,
+	}
 }
 
 // tasksLoadedMsg reports the result of loading tasks from the store.
 type tasksLoadedMsg struct {
 	tasks []model.Task
 	err   error
+}
+
+// tasksSavedMsg reports the result of persisting tasks to the store.
+type tasksSavedMsg struct {
+	err error
 }
 
 func (m Model) Init() tea.Cmd {
@@ -47,8 +72,13 @@ func (m Model) loadTasks() tea.Msg {
 	return tasksLoadedMsg{tasks: tasks, err: err}
 }
 
+func (m Model) saveTasks() tea.Msg {
+	return tasksSavedMsg{err: m.store.Save(m.tasks)}
+}
+
 // setItems rebuilds the list's items from m.tasks. Filtering and sorting
-// are layered on in later commits; for now this just reflects load order.
+// are layered on in later commits; for now this just reflects load/append
+// order.
 func (m *Model) setItems() {
 	items := make([]list.Item, len(m.tasks))
 	for i, t := range m.tasks {

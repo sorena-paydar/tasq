@@ -3,8 +3,13 @@ package ui
 import "fmt"
 
 func (m Model) View() string {
-	if m.err != nil {
-		return fmt.Sprintf("tasq: %v\n\n%s", m.err, m.list.View())
+	body := m.list.View()
+	if m.screen == screenForm {
+		body = m.form.View(m.styles)
 	}
-	return m.list.View()
+
+	if m.err != nil {
+		return fmt.Sprintf("tasq: %v\n\n%s", m.err, body)
+	}
+	return body
 }

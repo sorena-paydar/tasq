@@ -1,0 +1,31 @@
+package ui
+
+import "github.com/charmbracelet/bubbles/key"
+
+// keyMap holds tasq's app-level keybindings — the ones layered on top of
+// list.Model's own navigation/filter/quit bindings, which are used as-is.
+// More bindings are added here as later commits introduce them (edit,
+// delete, toggle, theme, sort, filter, help); ShortHelp/FullHelp are
+// revisited in the help-overlay commit.
+type keyMap struct {
+	New key.Binding
+}
+
+func newKeyMap() keyMap {
+	return keyMap{
+		New: key.NewBinding(
+			key.WithKeys("n"),
+			key.WithHelp("n", "new task"),
+		),
+	}
+}
+
+// ShortHelp returns keybindings to show in a one-line mini help view.
+func (k keyMap) ShortHelp() []key.Binding {
+	return []key.Binding{k.New}
+}
+
+// FullHelp returns keybindings grouped into columns for a full help view.
+func (k keyMap) FullHelp() [][]key.Binding {
+	return [][]key.Binding{{k.New}}
+}

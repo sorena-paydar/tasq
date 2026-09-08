@@ -1,14 +1,12 @@
 package ui
 
 import (
+	"github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	// list.Model's own Update already handles "q" and "ctrl+c" (quit /
-	// force-quit) via its default KeyMap, so no explicit quit handling is
-	// needed here yet. Later commits will intercept app-level keys (n, e,
-	// d, ...) before falling through to m.list.Update.
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.list.SetSize(msg.Width, msg.Height)
@@ -21,9 +19,67 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.setItems()
 		return m, nil
+
+	case tasksSavedMsg:
+		m.err = msg.err
+		return m, nil
+
+	case tea.KeyMsg:
+		if m.screen == screenForm {
+			return m.updateForm(msg)
+		}
+		return m.updateList(msg)
+	}
+
+	var cmd tea.Cmd
+	if m.screen == screenForm {
+		cmd = m.form.Update(msg)
+	} else {
+		m.list, cmd = m.list.Update(msg)
+	}
+	return m, cmd
+}
+
+// updateList handles key messages while the list screen is active.
+// list.Model's own KeyMap already handles quit/force-quit, nav, and
+// filtering; app-level keys are only intercepted while the user isn't
+// actively typing into the fuzzy filter.
+func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.list.FilterState() != list.Filtering {
+		if key.Matches(msg, m.keys.New) {
+			m.form = newFormModel()
+			m.screen = screenForm
+			m.err = nil
+			return m, nil
+		}
 	}
 
 	var cmd tea.Cmd
 	m.list, cmd = m.list.Update(msg)
+	return m, cmd
+}
+
+// updateForm handles key messages while the add/edit form is active.
+func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		m.screen = screenList
+		m.err = nil
+		return m, nil
+
+	case "ctrl+s":
+		task, err := m.form.Build()
+		if err != nil {
+			m.err = err
+			return m, nil
+		}
+		m.tasks = append(m.tasks, task)
+		m.setItems()
+		m.screen = screenList
+		m.err = nil
+		return m, m.saveTasks
+	}
+
+	cmd := m.form.Update(msg)
 	return m, cmd
 }

@@ -155,11 +155,8 @@ func TestCreateTaskViaEnterEndToEnd(t *testing.T) {
 func TestFormNotesFieldEnterInsertsNewlineNotSubmit(t *testing.T) {
 	m := Model{form: newFormModel(), screen: screenForm}
 	m.form.title.SetValue("a task")
-	m.form.advanceFocus(1) // title -> project
-	m.form.advanceFocus(1) // project -> tags
-	m.form.advanceFocus(1) // tags -> priority
-	m.form.advanceFocus(1) // priority -> dueDate
-	m.form.advanceFocus(1) // dueDate -> notes
+	m.form.advanceTab(1) // Basic -> Schedule
+	m.form.advanceTab(1) // Schedule -> Notes
 	if m.form.focus != fieldNotes {
 		t.Fatalf("focus = %v, want fieldNotes", m.form.focus)
 	}

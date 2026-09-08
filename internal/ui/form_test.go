@@ -157,20 +157,58 @@ func TestCyclePriorityWrapsAround(t *testing.T) {
 	}
 }
 
-func TestFormAdvanceFocusCycles(t *testing.T) {
+func TestFormAdvanceTabCyclesAndResetsFocus(t *testing.T) {
 	f := newFormModel()
-	if f.focus != fieldTitle {
-		t.Fatalf("initial focus = %v, want fieldTitle", f.focus)
-	}
-	for i := 0; i < numFormFields; i++ {
-		f.advanceFocus(1)
-	}
-	if f.focus != fieldTitle {
-		t.Errorf("focus after a full cycle = %v, want fieldTitle", f.focus)
+	if f.activeTab != tabBasic || f.focus != fieldTitle {
+		t.Fatalf("initial state = (tab %v, focus %v), want (tabBasic, fieldTitle)", f.activeTab, f.focus)
 	}
 
-	f.advanceFocus(-1)
-	if f.focus != fieldNotes {
-		t.Errorf("focus after advancing backward from fieldTitle = %v, want fieldNotes", f.focus)
+	f.focus = fieldTags // simulate having moved within the tab
+	f.advanceTab(1)
+	if f.activeTab != tabSchedule {
+		t.Fatalf("activeTab after advanceTab(1) = %v, want tabSchedule", f.activeTab)
+	}
+	if f.focus != fieldDueDate {
+		t.Errorf("focus after switching to tabSchedule = %v, want fieldDueDate (its first field)", f.focus)
+	}
+
+	f.advanceTab(1)
+	if f.activeTab != tabNotes || f.focus != fieldNotes {
+		t.Fatalf("state after advanceTab(1) twice = (%v, %v), want (tabNotes, fieldNotes)", f.activeTab, f.focus)
+	}
+
+	f.advanceTab(1) // wrap back around
+	if f.activeTab != tabBasic || f.focus != fieldTitle {
+		t.Errorf("state after wrapping = (%v, %v), want (tabBasic, fieldTitle)", f.activeTab, f.focus)
+	}
+
+	f.advanceTab(-1) // wrap the other direction
+	if f.activeTab != tabNotes {
+		t.Errorf("activeTab after advanceTab(-1) from tabBasic = %v, want tabNotes", f.activeTab)
+	}
+}
+
+func TestFormAdvanceFieldInTabCyclesWithinBasic(t *testing.T) {
+	f := newFormModel() // tabBasic, focus fieldTitle
+	wantOrder := []formField{fieldProject, fieldTags, fieldPriority, fieldTitle}
+	for _, want := range wantOrder {
+		f.advanceFieldInTab(1)
+		if f.focus != want {
+			t.Errorf("focus = %v, want %v", f.focus, want)
+		}
+	}
+
+	f.advanceFieldInTab(-1)
+	if f.focus != fieldPriority {
+		t.Errorf("focus after advancing backward from fieldTitle = %v, want fieldPriority", f.focus)
+	}
+}
+
+func TestFormAdvanceFieldInTabNoOpOnSingleFieldTab(t *testing.T) {
+	f := newFormModel()
+	f.advanceTab(1) // tabSchedule, one field: fieldDueDate
+	f.advanceFieldInTab(1)
+	if f.focus != fieldDueDate {
+		t.Errorf("focus on a single-field tab changed to %v, want unchanged fieldDueDate", f.focus)
 	}
 }

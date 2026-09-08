@@ -26,16 +26,47 @@ const (
 	fieldNotes
 )
 
-// numFormFields is the count of formField values, used to wrap focus
-// cycling.
-const numFormFields = int(fieldNotes) + 1
+// formTab groups the form's fields into Claude-Code-style tabs: tab/
+// shift+tab switch tabs, ↑/↓ move between fields within the active tab.
+type formTab int
+
+const (
+	tabBasic formTab = iota
+	tabSchedule
+	tabNotes
+)
+
+// numFormTabs is the count of formTab values, used to wrap tab-cycling.
+const numFormTabs = int(tabNotes) + 1
+
+func (t formTab) String() string {
+	switch t {
+	case tabBasic:
+		return "Basic"
+	case tabSchedule:
+		return "Schedule"
+	case tabNotes:
+		return "Notes"
+	default:
+		return "?"
+	}
+}
+
+// formTabFields lists which fields live on each tab, in the order ↑/↓
+// cycles through them.
+var formTabFields = map[formTab][]formField{
+	tabBasic:    {fieldTitle, fieldProject, fieldTags, fieldPriority},
+	tabSchedule: {fieldDueDate},
+	tabNotes:    {fieldNotes},
+}
 
 // formModel is the add/edit task form. original is the zero Task in add
 // mode; in edit mode it holds the task being edited (identified by a
 // non-empty ID), so Build() can preserve fields the form doesn't expose
 // (CreatedAt, Done, CompletedAt, Subtasks).
 type formModel struct {
-	focus formField
+	activeTab formTab
+	focus     formField
 
 	title   textinput.Model
 	project textinput.Model
@@ -47,8 +78,8 @@ type formModel struct {
 	original model.Task
 }
 
-// newFormModel returns a blank form, focused on the title field, ready for
-// entering a new task.
+// newFormModel returns a blank form, focused on the title field on the
+// Basic tab, ready for entering a new task.
 func newFormModel() formModel {
 	return newFormModelFrom(model.Task{Priority: model.PriorityMedium})
 }
@@ -85,14 +116,15 @@ func newFormModelFrom(t model.Task) formModel {
 	notes.SetValue(t.Notes)
 
 	return formModel{
-		focus:    fieldTitle,
-		title:    title,
-		project:  project,
-		tags:     tags,
-		dueDate:  dueDate,
-		notes:    notes,
-		priority: t.Priority,
-		original: t,
+		activeTab: tabBasic,
+		focus:     fieldTitle,
+		title:     title,
+		project:   project,
+		tags:      tags,
+		dueDate:   dueDate,
+		notes:     notes,
+		priority:  t.Priority,
+		original:  t,
 	}
 }
 
@@ -102,18 +134,32 @@ func (f formModel) editing() bool {
 	return f.original.ID != ""
 }
 
-// Update routes tab/shift+tab to focus-cycling, left/right on the priority
-// field to cycling priority, and everything else to whichever text widget
+// Update routes tab/shift+tab to switching tabs, ↑/↓ to moving between
+// fields within the active tab, left/right on the priority field to
+// cycling priority, and everything else to whichever text widget
 // currently has focus.
 func (f *formModel) Update(msg tea.Msg) tea.Cmd {
 	if key, ok := msg.(tea.KeyMsg); ok {
 		switch key.String() {
 		case "tab":
-			f.advanceFocus(1)
+			f.advanceTab(1)
 			return nil
 		case "shift+tab":
-			f.advanceFocus(-1)
+			f.advanceTab(-1)
 			return nil
+		case "up", "down":
+			// Notes is the one tab where up/down has its own obvious
+			// meaning (moving the cursor across lines in the textarea),
+			// and it's also the only field on its tab, so there's nothing
+			// else to move focus to there anyway.
+			if f.focus != fieldNotes {
+				delta := 1
+				if key.String() == "up" {
+					delta = -1
+				}
+				f.advanceFieldInTab(delta)
+				return nil
+			}
 		case "left", "right":
 			if f.focus == fieldPriority {
 				delta := 1
@@ -144,10 +190,35 @@ func (f *formModel) Update(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
-func (f *formModel) advanceFocus(delta int) {
+// advanceTab switches to the next/previous tab (wrapping), landing focus
+// on that tab's first field.
+func (f *formModel) advanceTab(delta int) {
 	f.blurCurrent()
-	f.focus = formField((int(f.focus) + delta + numFormFields) % numFormFields)
+	f.activeTab = formTab((int(f.activeTab) + delta + numFormTabs) % numFormTabs)
+	f.focus = formTabFields[f.activeTab][0]
 	f.focusCurrent()
+}
+
+// advanceFieldInTab moves focus between fields within the active tab
+// (wrapping); a no-op on a tab with only one field.
+func (f *formModel) advanceFieldInTab(delta int) {
+	fields := formTabFields[f.activeTab]
+	if len(fields) < 2 {
+		return
+	}
+	idx := indexOfField(fields, f.focus)
+	f.blurCurrent()
+	f.focus = fields[(idx+delta+len(fields))%len(fields)]
+	f.focusCurrent()
+}
+
+func indexOfField(fields []formField, target formField) int {
+	for i, fld := range fields {
+		if fld == target {
+			return i
+		}
+	}
+	return 0
 }
 
 func (f *formModel) blurCurrent() {
@@ -256,7 +327,7 @@ func parseDueDate(s string) (time.Time, error) {
 	return t, nil
 }
 
-// View renders the form.
+// View renders the form: a tab bar, then whichever tab is active.
 func (f formModel) View(styles Styles) string {
 	var b strings.Builder
 
@@ -265,23 +336,47 @@ func (f formModel) View(styles Styles) string {
 		heading = "Edit Task"
 	}
 	b.WriteString(styles.Title.Render(heading))
+	b.WriteString("\n")
+	b.WriteString(f.renderTabBar(styles))
 	b.WriteString("\n\n")
 
-	b.WriteString(f.renderField("Title", fieldTitle, f.title.View()))
-	b.WriteString(f.renderField("Project", fieldProject, f.project.View()))
-	b.WriteString(f.renderField("Tags", fieldTags, f.tags.View()))
-	b.WriteString(f.renderField("Priority", fieldPriority, f.priority.String()+"  (←/→ to change)"))
-	b.WriteString(f.renderField("Due", fieldDueDate, f.dueDate.View()))
-	b.WriteString(f.dueDatePreview(styles))
-	b.WriteString(f.renderField("Notes", fieldNotes, ""))
-	b.WriteString(f.notes.View())
+	switch f.activeTab {
+	case tabBasic:
+		b.WriteString(f.renderField("Title", fieldTitle, f.title.View()))
+		b.WriteString(f.renderField("Project", fieldProject, f.project.View()))
+		b.WriteString(f.renderField("Tags", fieldTags, f.tags.View()))
+		b.WriteString(f.renderField("Priority", fieldPriority, f.priority.String()+"  (←/→ to change)"))
+	case tabSchedule:
+		b.WriteString(f.renderField("Due", fieldDueDate, f.dueDate.View()))
+		b.WriteString(f.dueDatePreview(styles))
+	case tabNotes:
+		b.WriteString(styles.Dim.Render("Notes"))
+		b.WriteString("\n")
+		b.WriteString(f.notes.View())
+	}
 
 	saveHint := "enter/ctrl+s save"
 	if f.focus == fieldNotes {
 		saveHint = "enter newline · ctrl+s save"
 	}
-	b.WriteString("\n\ntab/shift+tab move · " + saveHint + " · esc cancel")
+	b.WriteString("\n\ntab/shift+tab section · ↑/↓ field · " + saveHint + " · esc cancel")
 	return b.String()
+}
+
+// renderTabBar renders the Basic/Schedule/Notes tab strip, highlighting
+// whichever tab is active.
+func (f formModel) renderTabBar(styles Styles) string {
+	tabs := []formTab{tabBasic, tabSchedule, tabNotes}
+	rendered := make([]string, len(tabs))
+	for i, tab := range tabs {
+		label := " " + tab.String() + " "
+		if tab == f.activeTab {
+			rendered[i] = styles.Selected.Render(label)
+		} else {
+			rendered[i] = styles.Dim.Render(label)
+		}
+	}
+	return strings.Join(rendered, styles.Dim.Render("│"))
 }
 
 // dueDatePreview renders a live preview of what the Due field's current

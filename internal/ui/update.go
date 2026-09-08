@@ -40,6 +40,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.err = msg.err
 		return m, nil
 
+	case toastClearMsg:
+		if msg.gen == m.toastGen {
+			m.toast = ""
+		}
+		return m, nil
+
 	case tea.KeyMsg:
 		switch m.screen {
 		case screenForm:
@@ -235,15 +241,19 @@ func (m Model) submitForm() (tea.Model, tea.Cmd) {
 		m.err = err
 		return m, nil
 	}
+
+	toastText := "✓ Task created"
 	if i := m.taskIndex(task.ID); i >= 0 {
 		m.tasks[i] = task
+		toastText = "✓ Task updated"
 	} else {
 		m.tasks = append(m.tasks, task)
 	}
 	m.rebuildItems()
 	m.screen = screenList
 	m.err = nil
-	return m, m.saveTasks
+	toastCmd := m.showToast(toastText)
+	return m, tea.Batch(m.saveTasks, toastCmd)
 }
 
 // updateConfirmDelete handles key messages while the delete confirmation
@@ -256,7 +266,8 @@ func (m Model) updateConfirmDelete(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.rebuildItems()
 			m.deleteTargetID = ""
 			m.screen = screenList
-			return m, m.saveTasks
+			toastCmd := m.showToast("✓ Task deleted")
+			return m, tea.Batch(m.saveTasks, toastCmd)
 		}
 		m.deleteTargetID = ""
 		m.screen = screenList

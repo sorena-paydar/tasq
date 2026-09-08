@@ -180,6 +180,9 @@ func TestRunCommandToggle(t *testing.T) {
 	if cmd == nil {
 		t.Error("expected /toggle to return a save command")
 	}
+	if got.toast != "✓ Marked done" {
+		t.Errorf("toast = %q, want %q", got.toast, "✓ Marked done")
+	}
 }
 
 func TestRunCommandSort(t *testing.T) {
@@ -204,6 +207,10 @@ func TestRunCommandTheme(t *testing.T) {
 	}
 	if cmd == nil {
 		t.Error("expected /theme to return a save-config command")
+	}
+	wantToast := "✦ Theme: " + Themes[(startIdx+1)%len(Themes)].Name
+	if got.toast != wantToast {
+		t.Errorf("toast = %q, want %q", got.toast, wantToast)
 	}
 }
 

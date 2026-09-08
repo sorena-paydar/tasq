@@ -147,6 +147,46 @@ func TestCreateTaskViaEnterEndToEnd(t *testing.T) {
 	if m.err != nil {
 		t.Errorf("unexpected error after submitting via enter: %v", m.err)
 	}
+	if m.toast != "✓ Task created" {
+		t.Errorf("toast = %q, want %q", m.toast, "✓ Task created")
+	}
+}
+
+func TestSubmitFormTogglesToastBetweenCreateAndUpdate(t *testing.T) {
+	m := newTestModelWithTask(t, "existing task")
+
+	m.form = newEditFormModel(m.tasks[0])
+	newModel, _ := m.submitForm()
+	got := newModel.(Model)
+	if got.toast != "✓ Task updated" {
+		t.Errorf("toast after editing = %q, want %q", got.toast, "✓ Task updated")
+	}
+
+	m.form = newFormModel()
+	m.form.title.SetValue("a brand new task")
+	newModel, _ = m.submitForm()
+	got = newModel.(Model)
+	if got.toast != "✓ Task created" {
+		t.Errorf("toast after creating = %q, want %q", got.toast, "✓ Task created")
+	}
+}
+
+func TestDeleteConfirmationShowsToast(t *testing.T) {
+	m := newTestModelWithTask(t, "delete me")
+	m.deleteTargetID = m.tasks[0].ID
+
+	newModel, cmd := m.updateConfirmDelete(keyMsg("y"))
+	got := newModel.(Model)
+
+	if len(got.tasks) != 0 {
+		t.Fatalf("tasks = %v, want empty after confirming delete", got.tasks)
+	}
+	if got.toast != "✓ Task deleted" {
+		t.Errorf("toast = %q, want %q", got.toast, "✓ Task deleted")
+	}
+	if cmd == nil {
+		t.Error("expected a save command after deleting")
+	}
 }
 
 // TestFormNotesFieldEnterInsertsNewlineNotSubmit ensures the enter-submits

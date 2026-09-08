@@ -131,6 +131,19 @@ Built in: `claude` (default — Claude Code's own rust/orange palette),
 border that fills the terminal, echoing Claude Code's own boxed-panel
 look.
 
+## Look & feel
+
+- **Priority pills** — a colored dot for every task; high/urgent tasks
+  additionally get their priority spelled out (`● urgent`) so the ones
+  that matter most stand out, while low/medium stay a plain dot.
+- **Subtask progress bars** — a task with subtasks shows a block-character
+  bar (`▓▓▓▓▓░░░ 66%`) instead of plain `[2/3]` text, both on its list row
+  and its subtasks & notes screen.
+- **Toasts** — creating, editing, deleting, or toggling a task, and
+  cycling the theme, flashes a short confirmation ("✓ Task created",
+  "✦ Theme: dracula") above the status line for a couple of seconds
+  rather than changing the screen silently.
+
 ## Project layout
 
 ```

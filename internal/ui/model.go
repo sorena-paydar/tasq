@@ -58,6 +58,11 @@ type Model struct {
 	// err holds the most recent load/save/validation error, surfaced as a
 	// status line rather than crashing the program.
 	err error
+	// toast is a transient success message ("✓ Task created") shown for
+	// toastDuration; toastGen guards against a stale clear timer
+	// clobbering a newer toast — see showToast.
+	toast    string
+	toastGen int
 
 	// width and height are the terminal's current size (from the last
 	// tea.WindowSizeMsg), used to size the outer frame border (see
@@ -75,7 +80,7 @@ func New(st *store.Store, cfg config.Config, configPath string) Model {
 	theme := Themes[themeIdx]
 
 	l := list.New(nil, newTaskDelegate(theme), 0, 0)
-	l.Title = "tasq"
+	l.Title = "✦ tasq"
 	applyListChrome(&l, theme)
 	// Free "/" for the command bar (Claude Code uses it for slash
 	// commands); list's own fuzzy search moves to ctrl+f instead.
@@ -201,7 +206,7 @@ func (m Model) startDeleteSelected() Model {
 }
 
 // toggleSelected toggles Done on the selected task, if any, returning a
-// command to persist the change when it did.
+// command to persist the change and show a toast when it did.
 func (m Model) toggleSelected() (Model, tea.Cmd) {
 	task, ok := m.selectedTask()
 	if !ok {
@@ -213,7 +218,13 @@ func (m Model) toggleSelected() (Model, tea.Cmd) {
 	}
 	m.tasks[i].Toggle()
 	m.rebuildItems()
-	return m, m.saveTasks
+
+	text := "○ Marked not done"
+	if m.tasks[i].Done {
+		text = "✓ Marked done"
+	}
+	toastCmd := m.showToast(text)
+	return m, tea.Batch(m.saveTasks, toastCmd)
 }
 
 // cycleSort advances to the next sort mode and refreshes the list.
@@ -224,14 +235,15 @@ func (m Model) cycleSort() Model {
 }
 
 // cycleTheme advances to the next theme, re-derives every theme-dependent
-// style, and returns a command to persist the choice.
+// style, and returns a command to persist the choice and show a toast.
 func (m Model) cycleTheme() (Model, tea.Cmd) {
 	m.themeIdx = (m.themeIdx + 1) % len(Themes)
 	m.theme = Themes[m.themeIdx]
 	m.styles = NewStyles(m.theme)
 	m.list.SetDelegate(newTaskDelegate(m.theme))
 	applyListChrome(&m.list, m.theme)
-	return m, m.saveConfig
+	toastCmd := m.showToast("✦ Theme: " + m.theme.Name)
+	return m, tea.Batch(m.saveConfig, toastCmd)
 }
 
 // openHelp opens the help overlay, remembering the current screen so it

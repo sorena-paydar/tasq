@@ -54,8 +54,8 @@ func (d taskDelegate) Render(w io.Writer, m list.Model, index int, item list.Ite
 	}
 
 	title := d.renderTitle(m, index, task.Title, titleStyle)
-	chip := lipgloss.NewStyle().Foreground(d.theme.PriorityColor(task.Priority)).Render("●")
-	line := fmt.Sprintf("%s %s %s", checkbox, chip, title)
+	pill := d.priorityPill(task.Priority)
+	line := fmt.Sprintf("%s %s %s", checkbox, pill, title)
 
 	meta := d.styles.Dim.Render(metaLine(task))
 
@@ -80,6 +80,18 @@ func (d taskDelegate) renderTitle(m list.Model, index int, title string, base li
 	unmatched := base.Inline(true)
 	matchedStyle := unmatched.Inherit(d.styles.FilterMatch)
 	return lipgloss.StyleRunes(title, matched, matchedStyle, unmatched)
+}
+
+// priorityPill renders a task's priority as a colored dot, labeled with
+// the priority name for high/urgent tasks so the ones that matter most
+// visually stand out — low/medium tasks stay a plain dot so the common
+// case doesn't get noisy.
+func (d taskDelegate) priorityPill(p model.Priority) string {
+	color := d.theme.PriorityColor(p)
+	if p == model.PriorityHigh || p == model.PriorityUrgent {
+		return lipgloss.NewStyle().Bold(true).Foreground(color).Render("● " + p.String())
+	}
+	return lipgloss.NewStyle().Foreground(color).Render("●")
 }
 
 // matchedTitleRunes keeps only the rune indices from a FilterValue() match
@@ -112,13 +124,35 @@ func metaLine(task model.Task) string {
 		parts = append(parts, strings.Join(task.Tags, ", "))
 	}
 	if done, total := task.SubtaskProgress(); total > 0 {
-		parts = append(parts, fmt.Sprintf("[%d/%d]", done, total))
+		parts = append(parts, progressBar(done, total, subtaskBarWidth))
 	}
 
 	if len(parts) == 0 {
 		return "  —"
 	}
 	return "  " + strings.Join(parts, " · ")
+}
+
+// subtaskBarWidth is how many cells wide a task row's subtask progress bar
+// is (see progressBar), chosen to keep the compact metadata line from
+// getting too wide.
+const subtaskBarWidth = 8
+
+// progressBar renders a compact block-character bar like "▓▓▓▓▓░░░ 63%"
+// for done/total at the given width in cells.
+func progressBar(done, total, width int) string {
+	if total <= 0 || width <= 0 {
+		return ""
+	}
+	filled := width * done / total
+	if filled > width {
+		filled = width
+	}
+	if filled < 0 {
+		filled = 0
+	}
+	pct := done * 100 / total
+	return strings.Repeat("▓", filled) + strings.Repeat("░", width-filled) + fmt.Sprintf(" %d%%", pct)
 }
 
 // relativeDate renders due relative to the current day as "today",

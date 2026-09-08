@@ -26,13 +26,14 @@ const (
 )
 
 // listBottomChromeHeight is the number of lines the list screen renders
-// below m.list.View() itself: the status line, a divider rule, and the
-// persistent command bar. Each of those three must always render as
-// exactly one terminal line — see listView, which truncates the status
-// line to guarantee that — or this budget (and list.SetSize, which
-// reserves exactly this much room) silently goes out of sync with what's
-// actually on screen.
-const listBottomChromeHeight = 3
+// below m.list.View() itself: a toast line, the status line, a divider
+// rule, and the persistent command bar. Each of those four must always
+// render as exactly one terminal line — see listView, which truncates the
+// status line and renders the toast line even when empty (a blank line)
+// to guarantee that — or this budget (and list.SetSize, which reserves
+// exactly this much room) silently goes out of sync with what's actually
+// on screen.
+const listBottomChromeHeight = 4
 
 func (m Model) View() string {
 	var body string
@@ -56,20 +57,23 @@ func (m Model) View() string {
 	return m.renderFrame(body)
 }
 
-// listView renders the task list plus its bottom chrome: a status line, a
-// divider, and the persistent command bar — tasq's answer to Claude
-// Code's own always-present prompt.
+// listView renders the task list plus its bottom chrome: a toast line, a
+// status line, a divider, and the persistent command bar — tasq's answer
+// to Claude Code's own always-present prompt.
 func (m Model) listView() string {
 	innerW, _ := m.frameContentSize()
 	// The status line's content is dynamic (sort mode, filenames-shaped
 	// project/tag names) and otherwise has no hard length limit, so it's
 	// truncated defensively to one line — a wrapped second line would
-	// silently throw off listBottomChromeHeight's fixed 3-line budget and
-	// push the command bar (or the frame's own bottom border) out of
-	// place.
+	// silently throw off listBottomChromeHeight's fixed budget and push
+	// the command bar (or the frame's own bottom border) out of place.
 	status := ansi.Truncate(m.statusLine(), max(0, innerW), "…")
 	divider := strings.Repeat("─", max(0, innerW))
+	// Rendered even when empty (as a blank line) so the toast doesn't
+	// change how many lines listView produces — see listBottomChromeHeight.
+	toast := m.styles.Success.Render(ansi.Truncate(m.toast, max(0, innerW), "…"))
 	return m.list.View() + "\n" +
+		toast + "\n" +
 		m.styles.Dim.Render(status) + "\n" +
 		m.styles.Dim.Render(divider) + "\n" +
 		m.cmdBar.View()

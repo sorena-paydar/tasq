@@ -32,6 +32,35 @@ func TestRelativeDate(t *testing.T) {
 	}
 }
 
+func TestMatchedTitleRunesKeepsOnlyIndicesWithinTitle(t *testing.T) {
+	title := "buy milk" // 8 runes: indices 0-7
+
+	cases := []struct {
+		name    string
+		matched []int
+		want    []int
+	}{
+		{"all within title", []int{0, 4}, []int{0, 4}},
+		{"mix of in and out of range", []int{0, 8, 9}, []int{0}},
+		{"all out of range (matched project/tags)", []int{8, 12}, nil},
+		{"empty", nil, nil},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := matchedTitleRunes(c.matched, title)
+			if len(got) != len(c.want) {
+				t.Fatalf("matchedTitleRunes(%v, %q) = %v, want %v", c.matched, title, got, c.want)
+			}
+			for i := range c.want {
+				if got[i] != c.want[i] {
+					t.Errorf("matchedTitleRunes(%v, %q)[%d] = %d, want %d", c.matched, title, i, got[i], c.want[i])
+				}
+			}
+		})
+	}
+}
+
 func TestMetaLineEmptyTask(t *testing.T) {
 	task := model.NewTask("bare task")
 	if got, want := metaLine(task), "  —"; got != want {

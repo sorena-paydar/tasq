@@ -49,19 +49,51 @@ func (d taskDelegate) Render(w io.Writer, m list.Model, index int, item list.Ite
 	case task.IsOverdue(time.Now()):
 		titleStyle = d.styles.Overdue
 	}
-
-	chip := lipgloss.NewStyle().Foreground(d.theme.PriorityColor(task.Priority)).Render("●")
-	line := fmt.Sprintf("%s %s %s", checkbox, chip, task.Title)
-
 	if index == m.Index() {
-		line = d.styles.Selected.Render(line)
-	} else {
-		line = titleStyle.Render(line)
+		titleStyle = d.styles.Selected
 	}
+
+	title := d.renderTitle(m, index, task.Title, titleStyle)
+	chip := lipgloss.NewStyle().Foreground(d.theme.PriorityColor(task.Priority)).Render("●")
+	line := fmt.Sprintf("%s %s %s", checkbox, chip, title)
 
 	meta := d.styles.Dim.Render(metaLine(task))
 
 	fmt.Fprintf(w, "%s\n%s", line, meta)
+}
+
+// renderTitle styles title with base, highlighting any fuzzy-filter
+// matches (from bubbles/list's built-in sahilm/fuzzy-backed filter) that
+// fall within the title itself, since taskItem.FilterValue() also includes
+// project/tags that aren't rendered here.
+func (d taskDelegate) renderTitle(m list.Model, index int, title string, base lipgloss.Style) string {
+	isFiltered := m.FilterState() == list.Filtering || m.FilterState() == list.FilterApplied
+	if !isFiltered {
+		return base.Render(title)
+	}
+
+	matched := matchedTitleRunes(m.MatchesForItem(index), title)
+	if len(matched) == 0 {
+		return base.Render(title)
+	}
+
+	unmatched := base.Inline(true)
+	matchedStyle := unmatched.Inherit(d.styles.FilterMatch)
+	return lipgloss.StyleRunes(title, matched, matchedStyle, unmatched)
+}
+
+// matchedTitleRunes keeps only the rune indices from a FilterValue() match
+// that fall within title, dropping any that landed in the project/tags
+// suffix taskItem.FilterValue() appends after the title.
+func matchedTitleRunes(matched []int, title string) []int {
+	titleRuneLen := len([]rune(title))
+	var inTitle []int
+	for _, i := range matched {
+		if i < titleRuneLen {
+			inTitle = append(inTitle, i)
+		}
+	}
+	return inTitle
 }
 
 // metaLine renders a task's secondary line: due date, project, tags, and

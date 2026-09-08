@@ -8,7 +8,10 @@ import "github.com/charmbracelet/bubbles/key"
 // delete, toggle, theme, sort, filter, help); ShortHelp/FullHelp are
 // revisited in the help-overlay commit.
 type keyMap struct {
-	New key.Binding
+	New    key.Binding
+	Edit   key.Binding
+	Delete key.Binding
+	Toggle key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -17,15 +20,27 @@ func newKeyMap() keyMap {
 			key.WithKeys("n"),
 			key.WithHelp("n", "new task"),
 		),
+		Edit: key.NewBinding(
+			key.WithKeys("e"),
+			key.WithHelp("e", "edit task"),
+		),
+		Delete: key.NewBinding(
+			key.WithKeys("d"),
+			key.WithHelp("d", "delete task"),
+		),
+		Toggle: key.NewBinding(
+			key.WithKeys(" ", "enter"),
+			key.WithHelp("space/enter", "toggle done"),
+		),
 	}
 }
 
 // ShortHelp returns keybindings to show in a one-line mini help view.
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.New}
+	return []key.Binding{k.New, k.Edit, k.Delete, k.Toggle}
 }
 
 // FullHelp returns keybindings grouped into columns for a full help view.
 func (k keyMap) FullHelp() [][]key.Binding {
-	return [][]key.Binding{{k.New}}
+	return [][]key.Binding{{k.New, k.Edit, k.Delete, k.Toggle}}
 }

@@ -94,6 +94,60 @@ func TestParseDueDate(t *testing.T) {
 	}
 }
 
+func TestFormEditModePreservesIdentityAndUpdatesFields(t *testing.T) {
+	original := model.NewTask("old title")
+	original.Project = "old-project"
+	original.Priority = model.PriorityLow
+	original.Done = true
+	original.AddSubtask("keep me")
+	createdAt := original.CreatedAt
+
+	f := newEditFormModel(original)
+	if !f.editing() {
+		t.Fatal("newEditFormModel: expected editing() = true")
+	}
+	if f.title.Value() != "old title" {
+		t.Errorf("title field = %q, want %q", f.title.Value(), "old title")
+	}
+
+	f.title.SetValue("new title")
+	f.project.SetValue("new-project")
+	f.priority = model.PriorityUrgent
+
+	task, err := f.Build()
+	if err != nil {
+		t.Fatalf("Build() error: %v", err)
+	}
+
+	if task.ID != original.ID {
+		t.Errorf("ID = %q, want unchanged %q", task.ID, original.ID)
+	}
+	if !task.CreatedAt.Equal(createdAt) {
+		t.Errorf("CreatedAt = %v, want unchanged %v", task.CreatedAt, createdAt)
+	}
+	if !task.Done {
+		t.Error("Done: expected edit to preserve Done = true")
+	}
+	if len(task.Subtasks) != 1 {
+		t.Errorf("Subtasks: expected edit to preserve subtasks, got %v", task.Subtasks)
+	}
+	if task.Title != "new title" {
+		t.Errorf("Title = %q, want %q", task.Title, "new title")
+	}
+	if task.Project != "new-project" {
+		t.Errorf("Project = %q, want %q", task.Project, "new-project")
+	}
+	if task.Priority != model.PriorityUrgent {
+		t.Errorf("Priority = %v, want %v", task.Priority, model.PriorityUrgent)
+	}
+}
+
+func TestFormAddModeIsNotEditing(t *testing.T) {
+	if newFormModel().editing() {
+		t.Error("newFormModel(): expected editing() = false")
+	}
+}
+
 func TestCyclePriorityWrapsAround(t *testing.T) {
 	if got := cyclePriority(model.PriorityUrgent, 1); got != model.PriorityLow {
 		t.Errorf("cyclePriority(Urgent, +1) = %v, want %v", got, model.PriorityLow)

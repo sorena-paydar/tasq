@@ -3,13 +3,26 @@ package ui
 import "fmt"
 
 func (m Model) View() string {
-	body := m.list.View()
-	if m.screen == screenForm {
+	var body string
+	switch m.screen {
+	case screenForm:
 		body = m.form.View(m.styles)
+	case screenConfirmDelete:
+		body = m.confirmDeleteView()
+	default:
+		body = m.list.View()
 	}
 
 	if m.err != nil {
 		return fmt.Sprintf("tasq: %v\n\n%s", m.err, body)
 	}
 	return body
+}
+
+func (m Model) confirmDeleteView() string {
+	title := "this task"
+	if i := m.taskIndex(m.deleteTargetID); i >= 0 {
+		title = fmt.Sprintf("%q", m.tasks[i].Title)
+	}
+	return m.styles.Overdue.Render(fmt.Sprintf("Delete %s?", title)) + "\n\ny: confirm · n/esc: cancel"
 }

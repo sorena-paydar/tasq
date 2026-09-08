@@ -14,6 +14,7 @@ type screen int
 const (
 	screenList screen = iota
 	screenForm
+	screenConfirmDelete
 )
 
 // Model is tasq's root Bubble Tea model. Editing, deletion, and the rest
@@ -27,6 +28,8 @@ type Model struct {
 
 	screen screen
 	form   formModel
+	// deleteTargetID is the task awaiting confirmation on screenConfirmDelete.
+	deleteTargetID string
 
 	tasks []model.Task
 	// err holds the most recent load/save/validation error, surfaced as a
@@ -85,4 +88,26 @@ func (m *Model) setItems() {
 		items[i] = taskItem{t}
 	}
 	m.list.SetItems(items)
+}
+
+// selectedTask returns the task backing the list's currently highlighted
+// row, if any.
+func (m Model) selectedTask() (model.Task, bool) {
+	item, ok := m.list.SelectedItem().(taskItem)
+	if !ok {
+		return model.Task{}, false
+	}
+	return item.Task, true
+}
+
+// taskIndex returns the index of the task with the given ID in m.tasks, or
+// -1 if it's not found (e.g. it was deleted from elsewhere between an
+// action being queued and applied).
+func (m Model) taskIndex(id string) int {
+	for i, t := range m.tasks {
+		if t.ID == id {
+			return i
+		}
+	}
+	return -1
 }

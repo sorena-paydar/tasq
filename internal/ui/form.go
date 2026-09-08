@@ -30,8 +30,10 @@ const (
 // cycling.
 const numFormFields = int(fieldNotes) + 1
 
-// formModel is the add/edit task form. Editing an existing task is added
-// in a later commit; for now it only ever builds a brand new Task.
+// formModel is the add/edit task form. original is the zero Task in add
+// mode; in edit mode it holds the task being edited (identified by a
+// non-empty ID), so Build() can preserve fields the form doesn't expose
+// (CreatedAt, Done, CompletedAt, Subtasks).
 type formModel struct {
 	focus formField
 
@@ -42,27 +44,45 @@ type formModel struct {
 	notes   textarea.Model
 
 	priority model.Priority
+	original model.Task
 }
 
 // newFormModel returns a blank form, focused on the title field, ready for
 // entering a new task.
 func newFormModel() formModel {
+	return newFormModelFrom(model.Task{Priority: model.PriorityMedium})
+}
+
+// newEditFormModel returns a form pre-populated from an existing task, for
+// editing it in place.
+func newEditFormModel(t model.Task) formModel {
+	return newFormModelFrom(t)
+}
+
+func newFormModelFrom(t model.Task) formModel {
 	title := textinput.New()
 	title.Placeholder = "Title"
+	title.SetValue(t.Title)
 	title.Focus()
 
 	project := textinput.New()
 	project.Placeholder = "Project (optional)"
+	project.SetValue(t.Project)
 
 	tags := textinput.New()
 	tags.Placeholder = "tags, comma, separated (optional)"
+	tags.SetValue(strings.Join(t.Tags, ", "))
 
 	dueDate := textinput.New()
 	dueDate.Placeholder = "2026-09-08, today, tomorrow, +3d (optional)"
+	if t.DueDate != nil {
+		dueDate.SetValue(t.DueDate.Format("2006-01-02"))
+	}
 
 	notes := textarea.New()
 	notes.Placeholder = "Notes (optional)"
 	notes.ShowLineNumbers = false
+	notes.SetValue(t.Notes)
 
 	return formModel{
 		focus:    fieldTitle,
@@ -71,8 +91,15 @@ func newFormModel() formModel {
 		tags:     tags,
 		dueDate:  dueDate,
 		notes:    notes,
-		priority: model.PriorityMedium,
+		priority: t.Priority,
+		original: t,
 	}
+}
+
+// editing reports whether the form is editing an existing task rather than
+// creating a new one.
+func (f formModel) editing() bool {
+	return f.original.ID != ""
 }
 
 // Update routes tab/shift+tab to focus-cycling, left/right on the priority
@@ -167,11 +194,20 @@ func (f formModel) Build() (model.Task, error) {
 		return model.Task{}, errors.New("title is required")
 	}
 
-	task := model.NewTask(title)
+	var task model.Task
+	if f.editing() {
+		task = f.original
+		task.Title = title
+		task.UpdatedAt = time.Now()
+	} else {
+		task = model.NewTask(title)
+	}
+
 	task.Project = strings.TrimSpace(f.project.Value())
 	task.Priority = f.priority
 	task.Notes = strings.TrimSpace(f.notes.Value())
 
+	task.Tags = nil
 	if raw := strings.TrimSpace(f.tags.Value()); raw != "" {
 		var tags []string
 		for _, tag := range strings.Split(raw, ",") {
@@ -182,6 +218,7 @@ func (f formModel) Build() (model.Task, error) {
 		task.Tags = tags
 	}
 
+	task.DueDate = nil
 	if raw := strings.TrimSpace(f.dueDate.Value()); raw != "" {
 		due, err := parseDueDate(raw)
 		if err != nil {
@@ -222,7 +259,11 @@ func parseDueDate(s string) (time.Time, error) {
 func (f formModel) View(styles Styles) string {
 	var b strings.Builder
 
-	b.WriteString(styles.Title.Render("New Task"))
+	heading := "New Task"
+	if f.editing() {
+		heading = "Edit Task"
+	}
+	b.WriteString(styles.Title.Render(heading))
 	b.WriteString("\n\n")
 
 	b.WriteString(f.renderField("Title", fieldTitle, f.title.View()))

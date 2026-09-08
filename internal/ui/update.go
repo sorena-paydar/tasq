@@ -25,10 +25,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
-		if m.screen == screenForm {
+		switch m.screen {
+		case screenForm:
 			return m.updateForm(msg)
+		case screenConfirmDelete:
+			return m.updateConfirmDelete(msg)
+		default:
+			return m.updateList(msg)
 		}
-		return m.updateList(msg)
 	}
 
 	var cmd tea.Cmd
@@ -46,10 +50,37 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // actively typing into the fuzzy filter.
 func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.list.FilterState() != list.Filtering {
-		if key.Matches(msg, m.keys.New) {
+		switch {
+		case key.Matches(msg, m.keys.New):
 			m.form = newFormModel()
 			m.screen = screenForm
 			m.err = nil
+			return m, nil
+
+		case key.Matches(msg, m.keys.Edit):
+			if task, ok := m.selectedTask(); ok {
+				m.form = newEditFormModel(task)
+				m.screen = screenForm
+				m.err = nil
+			}
+			return m, nil
+
+		case key.Matches(msg, m.keys.Delete):
+			if task, ok := m.selectedTask(); ok {
+				m.deleteTargetID = task.ID
+				m.screen = screenConfirmDelete
+				m.err = nil
+			}
+			return m, nil
+
+		case key.Matches(msg, m.keys.Toggle):
+			if task, ok := m.selectedTask(); ok {
+				if i := m.taskIndex(task.ID); i >= 0 {
+					m.tasks[i].Toggle()
+					m.setItems()
+					return m, m.saveTasks
+				}
+			}
 			return m, nil
 		}
 	}
@@ -73,7 +104,11 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.err = err
 			return m, nil
 		}
-		m.tasks = append(m.tasks, task)
+		if i := m.taskIndex(task.ID); i >= 0 {
+			m.tasks[i] = task
+		} else {
+			m.tasks = append(m.tasks, task)
+		}
 		m.setItems()
 		m.screen = screenList
 		m.err = nil
@@ -82,4 +117,28 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	cmd := m.form.Update(msg)
 	return m, cmd
+}
+
+// updateConfirmDelete handles key messages while the delete confirmation
+// prompt is active.
+func (m Model) updateConfirmDelete(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "y", "enter":
+		if i := m.taskIndex(m.deleteTargetID); i >= 0 {
+			m.tasks = append(m.tasks[:i], m.tasks[i+1:]...)
+			m.setItems()
+			m.deleteTargetID = ""
+			m.screen = screenList
+			return m, m.saveTasks
+		}
+		m.deleteTargetID = ""
+		m.screen = screenList
+		return m, nil
+
+	case "n", "esc":
+		m.deleteTargetID = ""
+		m.screen = screenList
+		return m, nil
+	}
+	return m, nil
 }

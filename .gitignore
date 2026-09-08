@@ -1,0 +1,16 @@
+# Build artifacts
+/bin/
+/dist/
+tasq
+
+# Go
+*.test
+*.out
+
+# Local data files (if a user runs tasq from within the repo during dev)
+*.tmp
+tasks.json
+config.json
+
+# OS cruft
+.DS_Store

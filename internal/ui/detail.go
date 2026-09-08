@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
 
@@ -43,6 +44,15 @@ func (d detailModel) View(task model.Task, styles Styles) string {
 
 	b.WriteString(styles.Title.Render(task.Title))
 	b.WriteString("\n\n")
+
+	if task.DueDate != nil {
+		due := formatBothCalendars(*task.DueDate)
+		if task.IsOverdue(time.Now()) {
+			due = styles.Overdue.Render(due)
+		}
+		b.WriteString(styles.Dim.Render("Due: ") + due + "  (" + relativeDate(*task.DueDate) + ")")
+		b.WriteString("\n\n")
+	}
 
 	b.WriteString(styles.Dim.Render("Notes"))
 	b.WriteString("\n")

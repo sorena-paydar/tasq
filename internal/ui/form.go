@@ -74,7 +74,7 @@ func newFormModelFrom(t model.Task) formModel {
 	tags.SetValue(strings.Join(t.Tags, ", "))
 
 	dueDate := textinput.New()
-	dueDate.Placeholder = "2026-09-08, today, tomorrow, +3d (optional)"
+	dueDate.Placeholder = "2026-09-08 or 1405-06-17, today, tomorrow, +3d (optional)"
 	if t.DueDate != nil {
 		dueDate.SetValue(t.DueDate.Format("2006-01-02"))
 	}
@@ -231,7 +231,8 @@ func (f formModel) Build() (model.Task, error) {
 }
 
 // parseDueDate accepts "today", "tomorrow", "+Nd" (N days from today), or
-// an explicit YYYY-MM-DD date.
+// an explicit YYYY-MM-DD date in either the Gregorian or Jalali (Persian/
+// Shamsi) calendar (see parseCalendarDate).
 func parseDueDate(s string) (time.Time, error) {
 	now := truncateToDay(time.Now())
 
@@ -248,9 +249,9 @@ func parseDueDate(s string) (time.Time, error) {
 		}
 	}
 
-	t, err := time.ParseInLocation("2006-01-02", s, now.Location())
+	t, err := parseCalendarDate(s)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("unrecognized date %q (use YYYY-MM-DD, today, tomorrow, or +Nd)", s)
+		return time.Time{}, fmt.Errorf("unrecognized date %q (use YYYY-MM-DD in either calendar, today, tomorrow, or +Nd)", s)
 	}
 	return t, nil
 }
@@ -271,6 +272,7 @@ func (f formModel) View(styles Styles) string {
 	b.WriteString(f.renderField("Tags", fieldTags, f.tags.View()))
 	b.WriteString(f.renderField("Priority", fieldPriority, f.priority.String()+"  (←/→ to change)"))
 	b.WriteString(f.renderField("Due", fieldDueDate, f.dueDate.View()))
+	b.WriteString(f.dueDatePreview(styles))
 	b.WriteString(f.renderField("Notes", fieldNotes, ""))
 	b.WriteString(f.notes.View())
 
@@ -280,6 +282,23 @@ func (f formModel) View(styles Styles) string {
 	}
 	b.WriteString("\n\ntab/shift+tab move · " + saveHint + " · esc cancel")
 	return b.String()
+}
+
+// dueDatePreview renders a live preview of what the Due field's current
+// text parses to, in both calendars — so typing a Jalali or Gregorian
+// date shows its equivalent in the other calendar immediately, before
+// saving. Renders nothing for a blank field, and the parse error (dimmed
+// as a hint, not alarming) for text that doesn't parse yet.
+func (f formModel) dueDatePreview(styles Styles) string {
+	raw := strings.TrimSpace(f.dueDate.Value())
+	if raw == "" {
+		return ""
+	}
+	due, err := parseDueDate(raw)
+	if err != nil {
+		return "      " + styles.Dim.Render(err.Error()) + "\n"
+	}
+	return "      " + styles.Dim.Render("→ "+formatBothCalendars(due)) + "\n"
 }
 
 func (f formModel) renderField(label string, field formField, content string) string {

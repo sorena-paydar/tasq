@@ -79,7 +79,14 @@ removes the selected one, `esc` goes back.
 Inside the add/edit form: `tab`/`shift+tab` move between fields, `←`/`→`
 cycle the priority field, `enter` saves (except in Notes, where it inserts
 a newline — use `ctrl+s` there), `esc` cancels. The due date field accepts
-`YYYY-MM-DD`, `today`, `tomorrow`, or `+Nd` (N days from today).
+`today`, `tomorrow`, `+Nd` (N days from today), or an explicit `YYYY-MM-DD`
+date in **either the Gregorian or Jalali (Persian/Shamsi) calendar** —
+tasq tells them apart by the year (Jalali years are in the 1300s–1400s,
+Gregorian in the 1900s–2100s) and shows a live preview of the date in
+both calendars as you type. Due dates are always stored internally as a
+plain Gregorian timestamp; the calendar you type in is purely input
+convenience. A task's due date is also shown in both calendars on its
+subtasks & notes screen (`tab`).
 
 ## Themes
 

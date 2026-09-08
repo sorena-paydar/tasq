@@ -64,9 +64,35 @@ silently discarded.
 | `f` | cycle project filter |
 | `F` | cycle tag filter |
 | `t` | cycle color theme |
+| `:` | focus the command bar |
 | `?` | toggle the full keybindings overlay |
 | `q` | quit (while not filtering) |
 | `ctrl+c` | force quit |
+
+## Command bar
+
+Press `:` to focus the persistent command bar pinned to the bottom of the
+list screen (Claude Code-style), then type a command and `enter` to run
+it — `esc` cancels without running anything:
+
+| Command | Same as |
+|---|---|
+| `/create` (or `/new`) | `n` |
+| `/edit` | `e` |
+| `/delete` | `d` |
+| `/toggle` (or `/done`) | `space`/`enter` |
+| `/sort` | `s` |
+| `/filter` | `f` |
+| `/theme` | `t` |
+| `/help` | `?` |
+| `/quit` (or `/exit`) | `q` |
+
+The leading `/` is optional (`create` works the same as `/create`). Note
+that while the bar is focused, every keystroke goes into it — the single-
+key shortcuts above only fire when it's *not* focused, so typing "n" into
+the bar types the letter rather than opening the form; that's why `:`
+exists as a dedicated way to start typing a command. `/` itself still
+opens list.Model's own separate fuzzy search, unchanged.
 
 tasq follows list.Model's own default of a single `g`/`G` for
 jump-to-start/end rather than vim's chorded `gg` — a deliberate v1

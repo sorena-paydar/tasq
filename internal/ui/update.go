@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
@@ -14,9 +15,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		innerW, innerH := m.frameContentSize()
-		// Reserve one line under the list for the status line (sort/filter/
-		// help hints), which the list screen renders below m.list.View().
-		m.list.SetSize(innerW, max(0, innerH-1))
+		// Reserve three lines under the list: the status line, a divider,
+		// and the persistent command bar (see view.go's default case).
+		m.list.SetSize(innerW, max(0, innerH-listBottomChromeHeight))
+		// Without an explicit Width, textinput doesn't constrain its own
+		// render width at all, so a long typed command (or the bar's own
+		// placeholder hint) could grow the frame wider than the terminal.
+		m.cmdBar.Width = max(0, innerW-len(m.cmdBar.Prompt)-1)
 		return m, nil
 
 	case tasksLoadedMsg:
@@ -59,6 +64,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.form.Update(msg)
 	case m.screen == screenDetail && m.detail.adding:
 		m.detail.newSubtask, cmd = m.detail.newSubtask.Update(msg)
+	case m.screen == screenList && m.cmdBar.Focused():
+		m.cmdBar, cmd = m.cmdBar.Update(msg)
 	case m.screen == screenList:
 		m.list, cmd = m.list.Update(msg)
 	}
@@ -67,42 +74,31 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // updateList handles key messages while the list screen is active.
 // list.Model's own KeyMap already handles quit/force-quit, nav, and
-// filtering; app-level keys are only intercepted while the user isn't
-// actively typing into the fuzzy filter.
+// filtering; app-level keys (including the command bar) are only
+// intercepted while the user isn't actively typing into the fuzzy filter.
 func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.cmdBar.Focused() {
+		return m.updateCommandBar(msg)
+	}
+
 	if m.list.FilterState() != list.Filtering {
 		switch {
-		case key.Matches(msg, m.keys.New):
-			m.form = newFormModel()
-			m.screen = screenForm
+		case key.Matches(msg, m.keys.CommandBar):
+			m.cmdBar.Focus()
 			m.err = nil
-			return m, nil
+			return m, textinput.Blink
+
+		case key.Matches(msg, m.keys.New):
+			return m.startNewTask(), nil
 
 		case key.Matches(msg, m.keys.Edit):
-			if task, ok := m.selectedTask(); ok {
-				m.form = newEditFormModel(task)
-				m.screen = screenForm
-				m.err = nil
-			}
-			return m, nil
+			return m.startEditSelected(), nil
 
 		case key.Matches(msg, m.keys.Delete):
-			if task, ok := m.selectedTask(); ok {
-				m.deleteTargetID = task.ID
-				m.screen = screenConfirmDelete
-				m.err = nil
-			}
-			return m, nil
+			return m.startDeleteSelected(), nil
 
 		case key.Matches(msg, m.keys.Toggle):
-			if task, ok := m.selectedTask(); ok {
-				if i := m.taskIndex(task.ID); i >= 0 {
-					m.tasks[i].Toggle()
-					m.rebuildItems()
-					return m, m.saveTasks
-				}
-			}
-			return m, nil
+			return m.toggleSelected()
 
 		case key.Matches(msg, m.keys.Detail):
 			if task, ok := m.selectedTask(); ok {
@@ -113,9 +109,7 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 
 		case key.Matches(msg, m.keys.Sort):
-			m.sort = nextSortMode(m.sort)
-			m.rebuildItems()
-			return m, nil
+			return m.cycleSort(), nil
 
 		case key.Matches(msg, m.keys.Filter):
 			m.filter.Project = nextFilterValue(distinctProjects(m.tasks), m.filter.Project)
@@ -128,23 +122,72 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 
 		case key.Matches(msg, m.keys.Theme):
-			m.themeIdx = (m.themeIdx + 1) % len(Themes)
-			m.theme = Themes[m.themeIdx]
-			m.styles = NewStyles(m.theme)
-			m.list.SetDelegate(newTaskDelegate(m.theme))
-			applyListChrome(&m.list, m.theme)
-			return m, m.saveConfig
+			return m.cycleTheme()
 
 		case key.Matches(msg, m.keys.Help):
-			m.prevScreen = m.screen
-			m.screen = screenHelp
-			return m, nil
+			return m.openHelp(), nil
 		}
 	}
 
 	var cmd tea.Cmd
 	m.list, cmd = m.list.Update(msg)
 	return m, cmd
+}
+
+// updateCommandBar handles key messages while the persistent command bar
+// is focused.
+func (m Model) updateCommandBar(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		m.cmdBar.Blur()
+		m.cmdBar.SetValue("")
+		return m, nil
+
+	case "enter":
+		text := strings.TrimSpace(m.cmdBar.Value())
+		m.cmdBar.Blur()
+		m.cmdBar.SetValue("")
+		return m.runCommand(text)
+	}
+
+	var cmd tea.Cmd
+	m.cmdBar, cmd = m.cmdBar.Update(msg)
+	return m, cmd
+}
+
+// runCommand executes a command typed into the command bar (with or
+// without a leading "/"). Each command shares its implementation with the
+// equivalent single-key shortcut in updateList — see the helpers on Model
+// (startNewTask, cycleTheme, etc.) — so the two entry points can't drift.
+func (m Model) runCommand(text string) (tea.Model, tea.Cmd) {
+	verb := strings.ToLower(strings.TrimPrefix(text, "/"))
+	switch verb {
+	case "":
+		return m, nil
+	case "create", "new":
+		return m.startNewTask(), nil
+	case "edit":
+		return m.startEditSelected(), nil
+	case "delete":
+		return m.startDeleteSelected(), nil
+	case "toggle", "done":
+		return m.toggleSelected()
+	case "sort":
+		return m.cycleSort(), nil
+	case "filter":
+		m.filter.Project = nextFilterValue(distinctProjects(m.tasks), m.filter.Project)
+		m.rebuildItems()
+		return m, nil
+	case "theme":
+		return m.cycleTheme()
+	case "help":
+		return m.openHelp(), nil
+	case "quit", "exit":
+		return m, tea.Quit
+	default:
+		m.err = fmt.Errorf("unknown command %q — try /create, /edit, /delete, /toggle, /sort, /theme, /help, or /quit", "/"+verb)
+		return m, nil
+	}
 }
 
 // updateForm handles key messages while the add/edit form is active.

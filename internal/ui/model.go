@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/sorena-paydar/tasq/internal/config"
@@ -38,6 +39,10 @@ type Model struct {
 	prevScreen screen
 	form       formModel
 	detail     detailModel
+	// cmdBar is the persistent Claude-Code-style command input pinned to
+	// the bottom of the list screen. Its own Focused() state doubles as
+	// "is command-bar mode active" — see updateList/updateCommandBar.
+	cmdBar textinput.Model
 	// deleteTargetID is the task awaiting confirmation on screenConfirmDelete.
 	deleteTargetID string
 	// sort is the active display order for the list screen.
@@ -70,6 +75,10 @@ func New(st *store.Store, cfg config.Config, configPath string) Model {
 	l.Title = "tasq"
 	applyListChrome(&l, theme)
 
+	cmdBar := textinput.New()
+	cmdBar.Prompt = "> "
+	cmdBar.Placeholder = "press : to run a command — /create, /edit, /delete, /toggle, /sort, /theme, /help"
+
 	return Model{
 		list:       l,
 		store:      st,
@@ -81,6 +90,7 @@ func New(st *store.Store, cfg config.Config, configPath string) Model {
 		screen:     screenList,
 		sort:       cfg.DefaultSort,
 		filter:     model.FilterOptions{ShowDone: cfg.ShowDone},
+		cmdBar:     cmdBar,
 	}
 }
 
@@ -144,4 +154,80 @@ func (m Model) taskIndex(id string) int {
 		}
 	}
 	return -1
+}
+
+// The following actions are each reachable two ways — a single-key
+// shortcut and a "/command" typed into the command bar (see
+// updateCommandBar) — so they live here once and both entry points call
+// the same method, rather than duplicating the logic.
+
+// startNewTask opens the form to create a new task.
+func (m Model) startNewTask() Model {
+	m.form = newFormModel()
+	m.screen = screenForm
+	m.err = nil
+	return m
+}
+
+// startEditSelected opens the form to edit the selected task, if any.
+func (m Model) startEditSelected() Model {
+	if task, ok := m.selectedTask(); ok {
+		m.form = newEditFormModel(task)
+		m.screen = screenForm
+		m.err = nil
+	}
+	return m
+}
+
+// startDeleteSelected opens the delete-confirmation screen for the
+// selected task, if any.
+func (m Model) startDeleteSelected() Model {
+	if task, ok := m.selectedTask(); ok {
+		m.deleteTargetID = task.ID
+		m.screen = screenConfirmDelete
+		m.err = nil
+	}
+	return m
+}
+
+// toggleSelected toggles Done on the selected task, if any, returning a
+// command to persist the change when it did.
+func (m Model) toggleSelected() (Model, tea.Cmd) {
+	task, ok := m.selectedTask()
+	if !ok {
+		return m, nil
+	}
+	i := m.taskIndex(task.ID)
+	if i < 0 {
+		return m, nil
+	}
+	m.tasks[i].Toggle()
+	m.rebuildItems()
+	return m, m.saveTasks
+}
+
+// cycleSort advances to the next sort mode and refreshes the list.
+func (m Model) cycleSort() Model {
+	m.sort = nextSortMode(m.sort)
+	m.rebuildItems()
+	return m
+}
+
+// cycleTheme advances to the next theme, re-derives every theme-dependent
+// style, and returns a command to persist the choice.
+func (m Model) cycleTheme() (Model, tea.Cmd) {
+	m.themeIdx = (m.themeIdx + 1) % len(Themes)
+	m.theme = Themes[m.themeIdx]
+	m.styles = NewStyles(m.theme)
+	m.list.SetDelegate(newTaskDelegate(m.theme))
+	applyListChrome(&m.list, m.theme)
+	return m, m.saveConfig
+}
+
+// openHelp opens the help overlay, remembering the current screen so it
+// can return there on close.
+func (m Model) openHelp() Model {
+	m.prevScreen = m.screen
+	m.screen = screenHelp
+	return m
 }

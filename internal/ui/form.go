@@ -146,7 +146,7 @@ func (f *formModel) Update(msg tea.Msg) tea.Cmd {
 
 func (f *formModel) advanceFocus(delta int) {
 	f.blurCurrent()
-	f.focus = formField((int(f.focus)+delta+numFormFields) % numFormFields)
+	f.focus = formField((int(f.focus) + delta + numFormFields) % numFormFields)
 	f.focusCurrent()
 }
 
@@ -182,7 +182,7 @@ func (f *formModel) focusCurrent() {
 
 func cyclePriority(p model.Priority, delta int) model.Priority {
 	const n = int(model.PriorityUrgent) + 1
-	return model.Priority((int(p)+delta+n) % n)
+	return model.Priority((int(p) + delta + n) % n)
 }
 
 // Build validates the form's fields and constructs a new Task from them.

@@ -39,6 +39,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateConfirmDelete(msg)
 		case screenDetail:
 			return m.updateDetail(msg)
+		case screenHelp:
+			// Any key closes the overlay and returns to whichever screen
+			// was active before it opened.
+			m.screen = m.prevScreen
+			return m, nil
 		default:
 			return m.updateList(msg)
 		}
@@ -125,6 +130,11 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.list.SetDelegate(newTaskDelegate(m.theme))
 			applyListChrome(&m.list, m.theme)
 			return m, m.saveConfig
+
+		case key.Matches(msg, m.keys.Help):
+			m.prevScreen = m.screen
+			m.screen = screenHelp
+			return m, nil
 		}
 	}
 

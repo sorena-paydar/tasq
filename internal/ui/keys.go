@@ -16,6 +16,7 @@ type keyMap struct {
 	Filter    key.Binding
 	FilterTag key.Binding
 	Theme     key.Binding
+	Help      key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -56,15 +57,23 @@ func newKeyMap() keyMap {
 			key.WithKeys("t"),
 			key.WithHelp("t", "cycle theme"),
 		),
+		Help: key.NewBinding(
+			key.WithKeys("?"),
+			key.WithHelp("?", "toggle help"),
+		),
 	}
 }
 
 // ShortHelp returns keybindings to show in a one-line mini help view.
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.New, k.Edit, k.Delete, k.Toggle, k.Detail, k.Sort, k.Filter, k.FilterTag, k.Theme}
+	return []key.Binding{k.New, k.Edit, k.Delete, k.Toggle, k.Help}
 }
 
 // FullHelp returns keybindings grouped into columns for a full help view.
 func (k keyMap) FullHelp() [][]key.Binding {
-	return [][]key.Binding{{k.New, k.Edit, k.Delete, k.Toggle, k.Detail, k.Sort, k.Filter, k.FilterTag, k.Theme}}
+	return [][]key.Binding{
+		{k.New, k.Edit, k.Delete, k.Toggle},
+		{k.Detail, k.Sort, k.Filter, k.FilterTag},
+		{k.Theme, k.Help},
+	}
 }

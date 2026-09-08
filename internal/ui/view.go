@@ -11,6 +11,8 @@ func (m Model) View() string {
 		body = m.confirmDeleteView()
 	case screenDetail:
 		body = m.detailView()
+	case screenHelp:
+		body = m.helpView()
 	default:
 		body = m.list.View() + "\n" + m.styles.Dim.Render(m.statusLine())
 	}
@@ -34,7 +36,7 @@ func (m Model) statusLine() string {
 	} else {
 		line += "  ·  tag: all (F)"
 	}
-	return line
+	return line + "  ·  ? help"
 }
 
 func (m Model) detailView() string {

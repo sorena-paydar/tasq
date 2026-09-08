@@ -17,6 +17,7 @@ const (
 	screenForm
 	screenConfirmDelete
 	screenDetail
+	screenHelp
 )
 
 // Model is tasq's root Bubble Tea model.
@@ -30,8 +31,13 @@ type Model struct {
 	keys       keyMap
 
 	screen screen
-	form   formModel
-	detail detailModel
+	// prevScreen is where screenHelp returns to on any key press; help is
+	// only ever opened from the list screen in v1, but tracking this
+	// explicitly (rather than hardcoding screenList) keeps that assumption
+	// from being silently baked in.
+	prevScreen screen
+	form       formModel
+	detail     detailModel
 	// deleteTargetID is the task awaiting confirmation on screenConfirmDelete.
 	deleteTargetID string
 	// sort is the active display order for the list screen.

@@ -35,7 +35,19 @@ func (t Theme) PriorityColor(p model.Priority) lipgloss.Color {
 	}
 }
 
-// DarkTheme is tasq's default color theme.
+// ClaudeTheme mirrors Claude Code's own terminal palette: a warm off-white
+// foreground and its signature rust/orange accent. It's tasq's default.
+var ClaudeTheme = Theme{
+	Name:    "claude",
+	Base:    lipgloss.Color("#F4F0EC"),
+	Subtle:  lipgloss.Color("#8A8A86"),
+	Accent:  lipgloss.Color("#D97757"),
+	Danger:  lipgloss.Color("#E5484D"),
+	Warning: lipgloss.Color("#DBAB4E"),
+	Success: lipgloss.Color("#4CAF7D"),
+}
+
+// DarkTheme is a plain, no-brand dark color theme.
 var DarkTheme = Theme{
 	Name:    "dark",
 	Base:    lipgloss.Color("252"),
@@ -70,11 +82,11 @@ var DraculaTheme = Theme{
 
 // Themes is every built-in theme, in cycling order. 't' advances through
 // them; the first whose Name matches config.Config.Theme is used on
-// startup (falling back to Themes[0] if none match).
-var Themes = []Theme{DarkTheme, LightTheme, DraculaTheme}
+// startup (falling back to Themes[0], ClaudeTheme, if none match).
+var Themes = []Theme{ClaudeTheme, DarkTheme, LightTheme, DraculaTheme}
 
 // themeIndexByName returns the index of the theme named name in Themes, or
-// 0 (DarkTheme) if no theme has that name.
+// 0 (ClaudeTheme) if no theme has that name.
 func themeIndexByName(name string) int {
 	for i, t := range Themes {
 		if t.Name == name {

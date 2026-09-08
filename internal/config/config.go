@@ -26,7 +26,7 @@ type Config struct {
 // Default returns tasq's built-in default configuration.
 func Default() Config {
 	return Config{
-		Theme:       "dark",
+		Theme:       "claude",
 		DefaultSort: model.SortByCreated,
 		ShowDone:    true,
 	}

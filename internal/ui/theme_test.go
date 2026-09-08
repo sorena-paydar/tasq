@@ -7,10 +7,11 @@ func TestThemeIndexByName(t *testing.T) {
 		name string
 		want int
 	}{
-		{"dark", 0},
-		{"light", 1},
-		{"dracula", 2},
-		{"nonexistent", 0}, // falls back to DarkTheme
+		{"claude", 0},
+		{"dark", 1},
+		{"light", 2},
+		{"dracula", 3},
+		{"nonexistent", 0}, // falls back to ClaudeTheme
 		{"", 0},
 	}
 	for _, c := range cases {

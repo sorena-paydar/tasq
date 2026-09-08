@@ -12,7 +12,11 @@ import (
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.list.SetSize(msg.Width, msg.Height)
+		m.width, m.height = msg.Width, msg.Height
+		innerW, innerH := m.frameContentSize()
+		// Reserve one line under the list for the status line (sort/filter/
+		// help hints), which the list screen renders below m.list.View().
+		m.list.SetSize(innerW, max(0, innerH-1))
 		return m, nil
 
 	case tasksLoadedMsg:

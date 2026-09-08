@@ -50,6 +50,11 @@ type Model struct {
 	// err holds the most recent load/save/validation error, surfaced as a
 	// status line rather than crashing the program.
 	err error
+
+	// width and height are the terminal's current size (from the last
+	// tea.WindowSizeMsg), used to size the outer frame border (see
+	// renderFrame) so it always spans the full terminal.
+	width, height int
 }
 
 // New constructs the root Model backed by st, seeded from cfg (the active

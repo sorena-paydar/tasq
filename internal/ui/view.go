@@ -2,6 +2,13 @@ package ui
 
 import "fmt"
 
+// Frame overhead: Styles.Frame's rounded border consumes 1 column/row on
+// each side, plus 1 column of horizontal padding on each side.
+const (
+	frameHorizontalOverhead = 4 // left+right border (2) + left+right padding (2)
+	frameVerticalOverhead   = 2 // top+bottom border
+)
+
 func (m Model) View() string {
 	var body string
 	switch m.screen {
@@ -18,9 +25,25 @@ func (m Model) View() string {
 	}
 
 	if m.err != nil {
-		return fmt.Sprintf("tasq: %v\n\n%s", m.err, body)
+		body = fmt.Sprintf("tasq: %v\n\n%s", m.err, body)
 	}
-	return body
+
+	return m.renderFrame(body)
+}
+
+// frameContentSize returns the content area available inside the outer
+// frame border, given the terminal's current size (m.width/m.height, from
+// the last tea.WindowSizeMsg).
+func (m Model) frameContentSize() (width, height int) {
+	return max(0, m.width-frameHorizontalOverhead), max(0, m.height-frameVerticalOverhead)
+}
+
+// renderFrame wraps content in tasq's outer rounded, accent-colored
+// border, sized to fill the terminal — the Claude-Code-style boxed panel
+// every screen renders inside of.
+func (m Model) renderFrame(content string) string {
+	w, h := m.frameContentSize()
+	return m.styles.Frame.Width(w).Height(h).Render(content)
 }
 
 // statusLine summarizes the active sort mode and any project/tag filter.

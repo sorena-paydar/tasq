@@ -82,8 +82,11 @@ accepts `YYYY-MM-DD`, `today`, `tomorrow`, or `+Nd` (N days from today).
 
 ## Themes
 
-Built in: `dark` (default), `light`, `dracula`. Cycle with `t`; your choice
-is remembered in `config.json`.
+Built in: `claude` (default — Claude Code's own rust/orange palette),
+`dark`, `light`, `dracula`. Cycle with `t`; your choice is remembered in
+`config.json`. Every screen renders inside a rounded, accent-colored
+border that fills the terminal, echoing Claude Code's own boxed-panel
+look.
 
 ## Project layout
 

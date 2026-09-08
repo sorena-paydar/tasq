@@ -1,0 +1,114 @@
+package ui
+
+import (
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/charmbracelet/bubbles/list"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/sorena-paydar/tasq/internal/model"
+)
+
+// taskDelegate is a custom bubbles/list.ItemDelegate that renders each task
+// as two lines: a checkbox/priority-chip/title line, and a dimmed metadata
+// line (due date, project, tags, subtask progress).
+type taskDelegate struct {
+	theme  Theme
+	styles Styles
+}
+
+func newTaskDelegate(theme Theme) taskDelegate {
+	return taskDelegate{theme: theme, styles: NewStyles(theme)}
+}
+
+func (d taskDelegate) Height() int  { return 2 }
+func (d taskDelegate) Spacing() int { return 1 }
+
+// Update is a no-op: tasq handles task mutations (toggle/edit/delete) at
+// the root Model level rather than per-item, so there's nothing for the
+// delegate itself to react to yet.
+func (d taskDelegate) Update(msg tea.Msg, m *list.Model) tea.Cmd { return nil }
+
+func (d taskDelegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
+	ti, ok := item.(taskItem)
+	if !ok {
+		return
+	}
+	task := ti.Task
+
+	checkbox := "[ ]"
+	titleStyle := lipgloss.NewStyle()
+	switch {
+	case task.Done:
+		checkbox = "[x]"
+		titleStyle = d.styles.Done
+	case task.IsOverdue(time.Now()):
+		titleStyle = d.styles.Overdue
+	}
+
+	chip := lipgloss.NewStyle().Foreground(d.theme.PriorityColor(task.Priority)).Render("●")
+	line := fmt.Sprintf("%s %s %s", checkbox, chip, task.Title)
+
+	if index == m.Index() {
+		line = d.styles.Selected.Render(line)
+	} else {
+		line = titleStyle.Render(line)
+	}
+
+	meta := d.styles.Dim.Render(metaLine(task))
+
+	fmt.Fprintf(w, "%s\n%s", line, meta)
+}
+
+// metaLine renders a task's secondary line: due date, project, tags, and
+// subtask progress, whichever are present. Returns an em dash placeholder
+// when a task has none of these, so every row keeps its second line.
+func metaLine(task model.Task) string {
+	var parts []string
+
+	if task.DueDate != nil {
+		parts = append(parts, "due "+relativeDate(*task.DueDate))
+	}
+	if task.Project != "" {
+		parts = append(parts, "#"+task.Project)
+	}
+	if len(task.Tags) > 0 {
+		parts = append(parts, strings.Join(task.Tags, ", "))
+	}
+	if done, total := task.SubtaskProgress(); total > 0 {
+		parts = append(parts, fmt.Sprintf("[%d/%d]", done, total))
+	}
+
+	if len(parts) == 0 {
+		return "  —"
+	}
+	return "  " + strings.Join(parts, " · ")
+}
+
+// relativeDate renders due relative to the current day as "today",
+// "tomorrow", "in Nd", or "Nd overdue".
+func relativeDate(due time.Time) string {
+	days := int(truncateToDay(due).Sub(truncateToDay(time.Now())).Hours() / 24)
+
+	switch {
+	case days == 0:
+		return "today"
+	case days == 1:
+		return "tomorrow"
+	case days == -1:
+		return "1d overdue"
+	case days < 0:
+		return fmt.Sprintf("%dd overdue", -days)
+	default:
+		return fmt.Sprintf("in %dd", days)
+	}
+}
+
+func truncateToDay(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+}

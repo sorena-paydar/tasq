@@ -13,6 +13,7 @@ import (
 type Model struct {
 	list  list.Model
 	store *store.Store
+	theme Theme
 
 	tasks []model.Task
 	// err holds the most recent load/save error, surfaced as a status line
@@ -24,10 +25,11 @@ type Model struct {
 // asynchronously in Init, so the list starts empty until the load
 // completes.
 func New(st *store.Store) Model {
-	l := list.New(nil, list.NewDefaultDelegate(), 0, 0)
+	theme := DarkTheme
+	l := list.New(nil, newTaskDelegate(theme), 0, 0)
 	l.Title = "tasq"
 
-	return Model{list: l, store: st}
+	return Model{list: l, store: st, theme: theme}
 }
 
 // tasksLoadedMsg reports the result of loading tasks from the store.

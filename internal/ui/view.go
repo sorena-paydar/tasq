@@ -10,7 +10,7 @@ func (m Model) View() string {
 	case screenConfirmDelete:
 		body = m.confirmDeleteView()
 	default:
-		body = m.list.View()
+		body = m.list.View() + "\n" + m.styles.Dim.Render(fmt.Sprintf("sort: %s (s to change)", m.sort))
 	}
 
 	if m.err != nil {

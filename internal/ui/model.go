@@ -30,6 +30,9 @@ type Model struct {
 	form   formModel
 	// deleteTargetID is the task awaiting confirmation on screenConfirmDelete.
 	deleteTargetID string
+	// sort is the active display order for the list screen; model.SortByCreated
+	// (the zero value) is the default.
+	sort model.SortMode
 
 	tasks []model.Task
 	// err holds the most recent load/save/validation error, surfaced as a
@@ -77,17 +80,6 @@ func (m Model) loadTasks() tea.Msg {
 
 func (m Model) saveTasks() tea.Msg {
 	return tasksSavedMsg{err: m.store.Save(m.tasks)}
-}
-
-// setItems rebuilds the list's items from m.tasks. Filtering and sorting
-// are layered on in later commits; for now this just reflects load/append
-// order.
-func (m *Model) setItems() {
-	items := make([]list.Item, len(m.tasks))
-	for i, t := range m.tasks {
-		items[i] = taskItem{t}
-	}
-	m.list.SetItems(items)
 }
 
 // selectedTask returns the task backing the list's currently highlighted

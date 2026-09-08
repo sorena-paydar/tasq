@@ -12,6 +12,7 @@ type keyMap struct {
 	Edit   key.Binding
 	Delete key.Binding
 	Toggle key.Binding
+	Sort   key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -32,15 +33,19 @@ func newKeyMap() keyMap {
 			key.WithKeys(" ", "enter"),
 			key.WithHelp("space/enter", "toggle done"),
 		),
+		Sort: key.NewBinding(
+			key.WithKeys("s"),
+			key.WithHelp("s", "cycle sort"),
+		),
 	}
 }
 
 // ShortHelp returns keybindings to show in a one-line mini help view.
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.New, k.Edit, k.Delete, k.Toggle}
+	return []key.Binding{k.New, k.Edit, k.Delete, k.Toggle, k.Sort}
 }
 
 // FullHelp returns keybindings grouped into columns for a full help view.
 func (k keyMap) FullHelp() [][]key.Binding {
-	return [][]key.Binding{{k.New, k.Edit, k.Delete, k.Toggle}}
+	return [][]key.Binding{{k.New, k.Edit, k.Delete, k.Toggle, k.Sort}}
 }

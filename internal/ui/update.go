@@ -17,7 +17,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.tasks != nil {
 			m.tasks = msg.tasks
 		}
-		m.setItems()
+		m.rebuildItems()
 		return m, nil
 
 	case tasksSavedMsg:
@@ -77,10 +77,15 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if task, ok := m.selectedTask(); ok {
 				if i := m.taskIndex(task.ID); i >= 0 {
 					m.tasks[i].Toggle()
-					m.setItems()
+					m.rebuildItems()
 					return m, m.saveTasks
 				}
 			}
+			return m, nil
+
+		case key.Matches(msg, m.keys.Sort):
+			m.sort = nextSortMode(m.sort)
+			m.rebuildItems()
 			return m, nil
 		}
 	}
@@ -109,7 +114,7 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		} else {
 			m.tasks = append(m.tasks, task)
 		}
-		m.setItems()
+		m.rebuildItems()
 		m.screen = screenList
 		m.err = nil
 		return m, m.saveTasks
@@ -126,7 +131,7 @@ func (m Model) updateConfirmDelete(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "y", "enter":
 		if i := m.taskIndex(m.deleteTargetID); i >= 0 {
 			m.tasks = append(m.tasks[:i], m.tasks[i+1:]...)
-			m.setItems()
+			m.rebuildItems()
 			m.deleteTargetID = ""
 			m.screen = screenList
 			return m, m.saveTasks

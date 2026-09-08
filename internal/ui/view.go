@@ -114,7 +114,7 @@ func (m Model) statusLine() string {
 	} else {
 		line += " · tag: all (F)"
 	}
-	return line + " · n new · : cmd · ? help"
+	return line + " · n new · ? help"
 }
 
 func (m Model) detailView() string {

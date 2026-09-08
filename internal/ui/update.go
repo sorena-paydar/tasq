@@ -58,36 +58,51 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	var cmd tea.Cmd
+	var cmd1, cmd2 tea.Cmd
 	switch {
 	case m.screen == screenForm:
-		cmd = m.form.Update(msg)
+		cmd1 = m.form.Update(msg)
 	case m.screen == screenDetail && m.detail.adding:
-		m.detail.newSubtask, cmd = m.detail.newSubtask.Update(msg)
-	case m.screen == screenList && m.cmdBar.Focused():
-		m.cmdBar, cmd = m.cmdBar.Update(msg)
+		m.detail.newSubtask, cmd1 = m.detail.newSubtask.Update(msg)
 	case m.screen == screenList:
-		m.list, cmd = m.list.Update(msg)
+		// Both stay "live" for non-key messages (e.g. the cursor-blink
+		// tick) regardless of which one keystrokes are currently going to.
+		m.cmdBar, cmd1 = m.cmdBar.Update(msg)
+		m.list, cmd2 = m.list.Update(msg)
 	}
-	return m, cmd
+	return m, tea.Batch(cmd1, cmd2)
 }
 
-// updateList handles key messages while the list screen is active.
-// list.Model's own KeyMap already handles quit/force-quit, nav, and
-// filtering; app-level keys (including the command bar) are only
-// intercepted while the user isn't actively typing into the fuzzy filter.
+// updateList handles key messages while the list screen is active. The
+// command bar has no separate "focus" step — it's always ready to type
+// into, Claude-Code-style — so the rule is: while it's empty, a key that
+// matches one of tasq's own shortcuts (or list.Model's search/quit) fires
+// immediately; once it holds any text, every key goes into it until enter
+// runs the command or esc clears it. Plain navigation (arrows/paging) and
+// ctrl+c always work regardless, so browsing never requires clearing the
+// bar first.
 func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if m.cmdBar.Focused() {
-		return m.updateCommandBar(msg)
+	if msg.String() == "ctrl+c" {
+		return m, tea.Quit
 	}
 
-	if m.list.FilterState() != list.Filtering {
-		switch {
-		case key.Matches(msg, m.keys.CommandBar):
-			m.cmdBar.Focus()
-			m.err = nil
-			return m, textinput.Blink
+	if m.list.FilterState() == list.Filtering {
+		// list.Model's own built-in fuzzy filter (ctrl+f) owns every key
+		// until it's accepted or canceled.
+		var cmd tea.Cmd
+		m.list, cmd = m.list.Update(msg)
+		return m, cmd
+	}
 
+	switch msg.Type {
+	case tea.KeyUp, tea.KeyDown, tea.KeyPgUp, tea.KeyPgDown, tea.KeyHome, tea.KeyEnd:
+		var cmd tea.Cmd
+		m.list, cmd = m.list.Update(msg)
+		return m, cmd
+	}
+
+	if m.cmdBar.Value() == "" {
+		switch {
 		case key.Matches(msg, m.keys.New):
 			return m.startNewTask(), nil
 
@@ -126,26 +141,22 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 		case key.Matches(msg, m.keys.Help):
 			return m.openHelp(), nil
+
+		case key.Matches(msg, m.list.KeyMap.Filter), key.Matches(msg, m.list.KeyMap.Quit):
+			var cmd tea.Cmd
+			m.list, cmd = m.list.Update(msg)
+			return m, cmd
 		}
 	}
 
-	var cmd tea.Cmd
-	m.list, cmd = m.list.Update(msg)
-	return m, cmd
-}
-
-// updateCommandBar handles key messages while the persistent command bar
-// is focused.
-func (m Model) updateCommandBar(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
-		m.cmdBar.Blur()
 		m.cmdBar.SetValue("")
+		m.err = nil
 		return m, nil
 
 	case "enter":
 		text := strings.TrimSpace(m.cmdBar.Value())
-		m.cmdBar.Blur()
 		m.cmdBar.SetValue("")
 		return m.runCommand(text)
 	}

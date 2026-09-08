@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/sorena-paydar/tasq/internal/config"
@@ -19,58 +20,107 @@ func newTestModelWithTask(t *testing.T, title string) Model {
 	return m
 }
 
-func TestColonKeyFocusesCommandBar(t *testing.T) {
-	m := newTestModelWithTask(t, "a task")
-	if m.cmdBar.Focused() {
-		t.Fatal("command bar should start unfocused")
-	}
-
-	newModel, _ := m.updateList(keyMsg(":"))
-	m = newModel.(Model)
-	if !m.cmdBar.Focused() {
-		t.Error("expected ':' to focus the command bar")
-	}
-}
-
-func TestCommandBarTypingDoesNotTriggerShortcuts(t *testing.T) {
-	m := newTestModelWithTask(t, "a task")
-	newModel, _ := m.updateList(keyMsg(":"))
-	m = newModel.(Model)
-
-	// While the bar is focused, "n" must be typed into it, not fire the
-	// New-task shortcut — otherwise the bar and the shortcuts would fight
-	// over the same keystrokes.
-	newModel, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
-	m = newModel.(Model)
-
-	if m.screen != screenList {
-		t.Fatalf("screen = %v, want screenList (typing 'n' into the bar should not open the form)", m.screen)
-	}
-	if m.cmdBar.Value() != "n" {
-		t.Errorf("cmdBar value = %q, want %q", m.cmdBar.Value(), "n")
-	}
-}
-
-func TestCommandBarEscCancelsWithoutRunning(t *testing.T) {
-	m := newTestModelWithTask(t, "a task")
-	newModel, _ := m.updateList(keyMsg(":"))
-	m = newModel.(Model)
-
-	for _, r := range "/create" {
-		newModel, _ = m.updateCommandBar(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+// typeIntoList sends s to updateList one rune at a time (so per-keystroke
+// gating — e.g. "shortcuts only fire while the bar is empty" — is
+// exercised the same way a real user typing it would).
+func typeIntoList(t *testing.T, m Model, s string) Model {
+	t.Helper()
+	for _, r := range s {
+		newModel, _ := m.updateList(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 		m = newModel.(Model)
 	}
-	newModel, _ = m.updateCommandBar(keyMsg("esc"))
+	return m
+}
+
+func TestTypingDirectlyEntersCommandBarNoActivationKeyNeeded(t *testing.T) {
+	m := newTestModelWithTask(t, "a task")
+	m = typeIntoList(t, m, "/create")
+
+	if m.cmdBar.Value() != "/create" {
+		t.Errorf("cmdBar value = %q, want %q (no ':' or other activation key should be needed)", m.cmdBar.Value(), "/create")
+	}
+	if m.screen != screenList {
+		t.Errorf("screen = %v, want screenList (nothing should run until enter)", m.screen)
+	}
+}
+
+func TestShortcutFiresOnlyWhileBarIsEmpty(t *testing.T) {
+	m := newTestModelWithTask(t, "a task")
+
+	// Bar starts empty: "n" fires the New shortcut immediately.
+	newModel, _ := m.updateList(keyMsg("n"))
+	got := newModel.(Model)
+	if got.screen != screenForm {
+		t.Fatalf("'n' with an empty bar: screen = %v, want screenForm", got.screen)
+	}
+
+	// Once the bar holds text, the same key types into it instead.
+	m = typeIntoList(t, m, "/")
+	newModel, _ = m.updateList(keyMsg("n"))
+	got = newModel.(Model)
+	if got.screen != screenList {
+		t.Fatalf("'n' with a non-empty bar: screen = %v, want screenList (should type, not open the form)", got.screen)
+	}
+	if got.cmdBar.Value() != "/n" {
+		t.Errorf("cmdBar value = %q, want %q", got.cmdBar.Value(), "/n")
+	}
+}
+
+func TestEscClearsCommandBarWithoutRunning(t *testing.T) {
+	m := newTestModelWithTask(t, "a task")
+	m = typeIntoList(t, m, "/create")
+
+	newModel, _ := m.updateList(keyMsg("esc"))
 	m = newModel.(Model)
 
-	if m.cmdBar.Focused() {
-		t.Error("expected esc to blur the command bar")
-	}
 	if m.cmdBar.Value() != "" {
 		t.Errorf("expected esc to clear the bar, got %q", m.cmdBar.Value())
 	}
 	if m.screen != screenList {
 		t.Errorf("screen = %v, want screenList (esc should not run the typed command)", m.screen)
+	}
+}
+
+func TestCtrlFOpensListSearchWhileBarIsEmpty(t *testing.T) {
+	m := newTestModelWithTask(t, "a task")
+	newModel, _ := m.updateList(tea.KeyMsg{Type: tea.KeyCtrlF})
+	m = newModel.(Model)
+
+	if m.list.FilterState() != list.Filtering {
+		t.Errorf("list.FilterState() = %v, want Filtering (ctrl+f should open list's own search)", m.list.FilterState())
+	}
+}
+
+func TestArrowNavigationWorksEvenWithBarText(t *testing.T) {
+	a := model.NewTask("a")
+	b := model.NewTask("b")
+	st := newTestStore(t)
+	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"))
+	m.tasks = []model.Task{a, b}
+	m.rebuildItems()
+
+	m = typeIntoList(t, m, "hello")
+	if m.list.Index() != 0 {
+		t.Fatalf("initial list index = %d, want 0", m.list.Index())
+	}
+
+	newModel, _ := m.updateList(tea.KeyMsg{Type: tea.KeyDown})
+	m = newModel.(Model)
+	if m.list.Index() != 1 {
+		t.Errorf("list index after down-arrow = %d, want 1 (nav should work even with bar text)", m.list.Index())
+	}
+	if m.cmdBar.Value() != "hello" {
+		t.Errorf("cmdBar value = %q, want unchanged %q", m.cmdBar.Value(), "hello")
+	}
+}
+
+func TestCtrlCAlwaysQuits(t *testing.T) {
+	m := newTestModelWithTask(t, "a task")
+	m = typeIntoList(t, m, "/create")
+
+	_, cmd := m.updateList(tea.KeyMsg{Type: tea.KeyCtrlC})
+	if cmd == nil {
+		t.Fatal("expected ctrl+c to return a quit command even mid-typing")
 	}
 }
 
@@ -203,19 +253,11 @@ func TestRunCommandUnknownSetsError(t *testing.T) {
 
 func TestEnterInCommandBarClearsAndRunsCommand(t *testing.T) {
 	m := newTestModelWithTask(t, "a task")
-	newModel, _ := m.updateList(keyMsg(":"))
+	m = typeIntoList(t, m, "/create")
+
+	newModel, _ := m.updateList(keyMsg("enter"))
 	m = newModel.(Model)
 
-	for _, r := range "/create" {
-		newModel, _ = m.updateCommandBar(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-		m = newModel.(Model)
-	}
-	newModel, _ = m.updateCommandBar(keyMsg("enter"))
-	m = newModel.(Model)
-
-	if m.cmdBar.Focused() {
-		t.Error("expected enter to blur the command bar")
-	}
 	if m.cmdBar.Value() != "" {
 		t.Errorf("expected enter to clear the bar, got %q", m.cmdBar.Value())
 	}

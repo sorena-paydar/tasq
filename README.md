@@ -51,10 +51,9 @@ silently discarded.
 
 | Key | Action |
 |---|---|
-| `↑`/`k`, `↓`/`j` | move selection |
-| `g`/`G` | jump to top/bottom |
-| `/` | fuzzy search (matches title, project, and tags) |
-| `esc` | clear search / cancel / close overlay / back |
+| `↑`/`↓`, `pgup`/`pgdn`, `home`/`end` | move selection |
+| `ctrl+f` | fuzzy search (matches title, project, and tags) |
+| `esc` | clear the command bar / cancel / close overlay / back |
 | `n` | new task |
 | `e` | edit selected task |
 | `d` | delete selected task (asks to confirm) |
@@ -64,16 +63,22 @@ silently discarded.
 | `f` | cycle project filter |
 | `F` | cycle tag filter |
 | `t` | cycle color theme |
-| `:` | focus the command bar |
 | `?` | toggle the full keybindings overlay |
-| `q` | quit (while not filtering) |
-| `ctrl+c` | force quit |
+| `q` | quit |
+| `ctrl+c` | force quit (always works, even mid-command) |
+
+The `n`/`e`/`d`/... shortcuts above (and `q`) only fire while the command
+bar is empty — see below. Letter-key navigation (vim-style `j`/`k`/`g`/`G`)
+isn't available for the same reason: those letters need to stay typable
+into the bar. Arrow/paging/Home/End keys always move the list regardless
+of what's in the bar.
 
 ## Command bar
 
-Press `:` to focus the persistent command bar pinned to the bottom of the
-list screen (Claude Code-style), then type a command and `enter` to run
-it — `esc` cancels without running anything:
+A persistent command bar is pinned to the bottom of the list screen,
+Claude Code-style — **just start typing**, no key needed to focus it
+first. Type a command and `enter` to run it; `esc` clears the bar without
+running anything:
 
 | Command | Same as |
 |---|---|
@@ -87,16 +92,13 @@ it — `esc` cancels without running anything:
 | `/help` | `?` |
 | `/quit` (or `/exit`) | `q` |
 
-The leading `/` is optional (`create` works the same as `/create`). Note
-that while the bar is focused, every keystroke goes into it — the single-
-key shortcuts above only fire when it's *not* focused, so typing "n" into
-the bar types the letter rather than opening the form; that's why `:`
-exists as a dedicated way to start typing a command. `/` itself still
-opens list.Model's own separate fuzzy search, unchanged.
-
-tasq follows list.Model's own default of a single `g`/`G` for
-jump-to-start/end rather than vim's chorded `gg` — a deliberate v1
-simplification.
+The leading `/` is optional (`create` works the same as `/create`). The
+rule that makes this coexist with the single-key shortcuts above: they
+fire instantly *only* while the bar is empty; the moment it holds any
+text, every further keystroke types into it instead, until `enter` runs
+the command or `esc` clears it back to empty. Fuzzy search moved to
+`ctrl+f` (from list.Model's default `/`) so `/` is free to start a
+command like `/create`.
 
 Inside the subtasks & notes screen (`tab`): `j`/`k` move the subtask
 cursor, `space`/`enter` toggles a subtask done, `n` adds a new one, `d`

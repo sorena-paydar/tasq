@@ -3,19 +3,20 @@ package ui
 import "github.com/charmbracelet/bubbles/key"
 
 // keyMap holds tasq's app-level keybindings — the ones layered on top of
-// list.Model's own navigation/filter/quit bindings, which are used as-is.
+// list.Model's own navigation/search/quit bindings, which are used as-is.
+// Each one only fires while the persistent command bar is empty (see
+// updateList) — while it holds text, every key types into it instead.
 type keyMap struct {
-	New        key.Binding
-	Edit       key.Binding
-	Delete     key.Binding
-	Toggle     key.Binding
-	Detail     key.Binding
-	Sort       key.Binding
-	Filter     key.Binding
-	FilterTag  key.Binding
-	Theme      key.Binding
-	Help       key.Binding
-	CommandBar key.Binding
+	New       key.Binding
+	Edit      key.Binding
+	Delete    key.Binding
+	Toggle    key.Binding
+	Detail    key.Binding
+	Sort      key.Binding
+	Filter    key.Binding
+	FilterTag key.Binding
+	Theme     key.Binding
+	Help      key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -60,16 +61,12 @@ func newKeyMap() keyMap {
 			key.WithKeys("?"),
 			key.WithHelp("?", "toggle help"),
 		),
-		CommandBar: key.NewBinding(
-			key.WithKeys(":"),
-			key.WithHelp(":", "command bar (/create, /edit, ...)"),
-		),
 	}
 }
 
 // ShortHelp returns keybindings to show in a one-line mini help view.
 func (k keyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.New, k.Edit, k.Delete, k.Toggle, k.CommandBar, k.Help}
+	return []key.Binding{k.New, k.Edit, k.Delete, k.Toggle, k.Help}
 }
 
 // FullHelp returns keybindings grouped into columns for a full help view.
@@ -77,6 +74,6 @@ func (k keyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{k.New, k.Edit, k.Delete, k.Toggle},
 		{k.Detail, k.Sort, k.Filter, k.FilterTag},
-		{k.Theme, k.Help, k.CommandBar},
+		{k.Theme, k.Help},
 	}
 }

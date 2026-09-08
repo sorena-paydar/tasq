@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -40,8 +41,10 @@ type Model struct {
 	form       formModel
 	detail     detailModel
 	// cmdBar is the persistent Claude-Code-style command input pinned to
-	// the bottom of the list screen. Its own Focused() state doubles as
-	// "is command-bar mode active" — see updateList/updateCommandBar.
+	// the bottom of the list screen. It's always focused and ready to
+	// type into — no activation key needed, matching Claude Code's own
+	// prompt — so "is it empty" (not Focused()) is what updateList checks
+	// to decide whether single-key shortcuts fire or a key gets typed.
 	cmdBar textinput.Model
 	// deleteTargetID is the task awaiting confirmation on screenConfirmDelete.
 	deleteTargetID string
@@ -74,10 +77,17 @@ func New(st *store.Store, cfg config.Config, configPath string) Model {
 	l := list.New(nil, newTaskDelegate(theme), 0, 0)
 	l.Title = "tasq"
 	applyListChrome(&l, theme)
+	// Free "/" for the command bar (Claude Code uses it for slash
+	// commands); list's own fuzzy search moves to ctrl+f instead.
+	l.KeyMap.Filter = key.NewBinding(
+		key.WithKeys("ctrl+f"),
+		key.WithHelp("ctrl+f", "search"),
+	)
 
 	cmdBar := textinput.New()
 	cmdBar.Prompt = "> "
-	cmdBar.Placeholder = "press : to run a command — /create, /edit, /delete, /toggle, /sort, /theme, /help"
+	cmdBar.Placeholder = "/create, /edit, /delete, /toggle, /sort, /theme, /help — or just start typing"
+	cmdBar.Focus()
 
 	return Model{
 		list:       l,
@@ -112,7 +122,7 @@ type configSavedMsg struct {
 }
 
 func (m Model) Init() tea.Cmd {
-	return m.loadTasks
+	return tea.Batch(m.loadTasks, textinput.Blink)
 }
 
 func (m Model) loadTasks() tea.Msg {
@@ -158,8 +168,8 @@ func (m Model) taskIndex(id string) int {
 
 // The following actions are each reachable two ways — a single-key
 // shortcut and a "/command" typed into the command bar (see
-// updateCommandBar) — so they live here once and both entry points call
-// the same method, rather than duplicating the logic.
+// updateList/runCommand) — so they live here once and both entry points
+// call the same method, rather than duplicating the logic.
 
 // startNewTask opens the form to create a new task.
 func (m Model) startNewTask() Model {

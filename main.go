@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/sorena-paydar/tasq/internal/config"
 	"github.com/sorena-paydar/tasq/internal/store"
 	"github.com/sorena-paydar/tasq/internal/ui"
 )
@@ -26,8 +27,17 @@ func main() {
 		}
 	}
 
+	configPath, err := config.File()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tasq: fatal:", err)
+		os.Exit(1)
+	}
+	// A missing or corrupt config file falls back to config.Default(), so
+	// its error (if any) is intentionally not fatal here.
+	cfg, _ := config.Load(configPath)
+
 	st := store.New(path)
-	p := tea.NewProgram(ui.New(st), tea.WithAltScreen())
+	p := tea.NewProgram(ui.New(st, cfg, configPath), tea.WithAltScreen())
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "tasq: fatal:", err)
 		os.Exit(1)

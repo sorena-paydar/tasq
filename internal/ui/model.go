@@ -4,6 +4,7 @@ import (
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/sorena-paydar/tasq/internal/config"
 	"github.com/sorena-paydar/tasq/internal/model"
 	"github.com/sorena-paydar/tasq/internal/store"
 )
@@ -18,26 +19,25 @@ const (
 	screenDetail
 )
 
-// Model is tasq's root Bubble Tea model. Editing, deletion, and the rest
-// of the app's screens are wired in over subsequent commits.
+// Model is tasq's root Bubble Tea model.
 type Model struct {
-	list   list.Model
-	store  *store.Store
-	theme  Theme
-	styles Styles
-	keys   keyMap
+	list       list.Model
+	store      *store.Store
+	configPath string
+	theme      Theme
+	themeIdx   int
+	styles     Styles
+	keys       keyMap
 
 	screen screen
 	form   formModel
 	detail detailModel
 	// deleteTargetID is the task awaiting confirmation on screenConfirmDelete.
 	deleteTargetID string
-	// sort is the active display order for the list screen; model.SortByCreated
-	// (the zero value) is the default.
+	// sort is the active display order for the list screen.
 	sort model.SortMode
 	// filter selects which tasks are visible on the list screen; project/tag
-	// cycle via keybindings, ShowDone defaults to true so completed tasks
-	// stay visible (struck through) unless the user hides them.
+	// cycle via keybindings.
 	filter model.FilterOptions
 
 	tasks []model.Task
@@ -46,22 +46,30 @@ type Model struct {
 	err error
 }
 
-// New constructs the root Model backed by st. Tasks are loaded
+// New constructs the root Model backed by st, seeded from cfg (the active
+// theme, default sort mode, and show-done preference). Tasks are loaded
 // asynchronously in Init, so the list starts empty until the load
-// completes.
-func New(st *store.Store) Model {
-	theme := DarkTheme
+// completes. configPath is where theme/sort/show-done changes are
+// persisted back to.
+func New(st *store.Store, cfg config.Config, configPath string) Model {
+	themeIdx := themeIndexByName(cfg.Theme)
+	theme := Themes[themeIdx]
+
 	l := list.New(nil, newTaskDelegate(theme), 0, 0)
 	l.Title = "tasq"
+	applyListChrome(&l, theme)
 
 	return Model{
-		list:   l,
-		store:  st,
-		theme:  theme,
-		styles: NewStyles(theme),
-		keys:   newKeyMap(),
-		screen: screenList,
-		filter: model.FilterOptions{ShowDone: true},
+		list:       l,
+		store:      st,
+		configPath: configPath,
+		theme:      theme,
+		themeIdx:   themeIdx,
+		styles:     NewStyles(theme),
+		keys:       newKeyMap(),
+		screen:     screenList,
+		sort:       cfg.DefaultSort,
+		filter:     model.FilterOptions{ShowDone: cfg.ShowDone},
 	}
 }
 
@@ -76,6 +84,12 @@ type tasksSavedMsg struct {
 	err error
 }
 
+// configSavedMsg reports the result of persisting settings (theme, sort,
+// show-done) to the config file.
+type configSavedMsg struct {
+	err error
+}
+
 func (m Model) Init() tea.Cmd {
 	return m.loadTasks
 }
@@ -87,6 +101,16 @@ func (m Model) loadTasks() tea.Msg {
 
 func (m Model) saveTasks() tea.Msg {
 	return tasksSavedMsg{err: m.store.Save(m.tasks)}
+}
+
+// saveConfig persists the current theme, sort mode, and show-done setting.
+func (m Model) saveConfig() tea.Msg {
+	cfg := config.Config{
+		Theme:       m.theme.Name,
+		DefaultSort: m.sort,
+		ShowDone:    m.filter.ShowDone,
+	}
+	return configSavedMsg{err: config.Save(m.configPath, cfg)}
 }
 
 // selectedTask returns the task backing the list's currently highlighted

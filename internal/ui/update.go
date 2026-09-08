@@ -27,6 +27,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.err = msg.err
 		return m, nil
 
+	case configSavedMsg:
+		m.err = msg.err
+		return m, nil
+
 	case tea.KeyMsg:
 		switch m.screen {
 		case screenForm:
@@ -113,6 +117,14 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.filter.Tag = nextFilterValue(distinctTags(m.tasks), m.filter.Tag)
 			m.rebuildItems()
 			return m, nil
+
+		case key.Matches(msg, m.keys.Theme):
+			m.themeIdx = (m.themeIdx + 1) % len(Themes)
+			m.theme = Themes[m.themeIdx]
+			m.styles = NewStyles(m.theme)
+			m.list.SetDelegate(newTaskDelegate(m.theme))
+			applyListChrome(&m.list, m.theme)
+			return m, m.saveConfig
 		}
 	}
 

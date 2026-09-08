@@ -15,6 +15,7 @@ const (
 	screenList screen = iota
 	screenForm
 	screenConfirmDelete
+	screenDetail
 )
 
 // Model is tasq's root Bubble Tea model. Editing, deletion, and the rest
@@ -28,6 +29,7 @@ type Model struct {
 
 	screen screen
 	form   formModel
+	detail detailModel
 	// deleteTargetID is the task awaiting confirmation on screenConfirmDelete.
 	deleteTargetID string
 	// sort is the active display order for the list screen; model.SortByCreated

@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -30,15 +33,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateForm(msg)
 		case screenConfirmDelete:
 			return m.updateConfirmDelete(msg)
+		case screenDetail:
+			return m.updateDetail(msg)
 		default:
 			return m.updateList(msg)
 		}
 	}
 
 	var cmd tea.Cmd
-	if m.screen == screenForm {
+	switch {
+	case m.screen == screenForm:
 		cmd = m.form.Update(msg)
-	} else {
+	case m.screen == screenDetail && m.detail.adding:
+		m.detail.newSubtask, cmd = m.detail.newSubtask.Update(msg)
+	case m.screen == screenList:
 		m.list, cmd = m.list.Update(msg)
 	}
 	return m, cmd
@@ -80,6 +88,14 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 					m.rebuildItems()
 					return m, m.saveTasks
 				}
+			}
+			return m, nil
+
+		case key.Matches(msg, m.keys.Detail):
+			if task, ok := m.selectedTask(); ok {
+				m.detail = newDetailModel(task)
+				m.screen = screenDetail
+				m.err = nil
 			}
 			return m, nil
 
@@ -156,4 +172,90 @@ func (m Model) updateConfirmDelete(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	return m, nil
+}
+
+// updateDetail handles key messages while the subtasks/notes detail screen
+// is active. It always mutates m.tasks directly (looked up by
+// m.detail.taskID) rather than a local copy, since Model.tasks is the
+// single source of truth for task data.
+func (m Model) updateDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	i := m.taskIndex(m.detail.taskID)
+	if i < 0 {
+		// The task was deleted from elsewhere; there's nothing left to show.
+		m.screen = screenList
+		return m, nil
+	}
+
+	if m.detail.adding {
+		return m.updateDetailAdding(msg, i)
+	}
+
+	switch msg.String() {
+	case "esc":
+		m.screen = screenList
+		return m, nil
+
+	case "j", "down":
+		if m.detail.cursor < len(m.tasks[i].Subtasks)-1 {
+			m.detail.cursor++
+		}
+		return m, nil
+
+	case "k", "up":
+		if m.detail.cursor > 0 {
+			m.detail.cursor--
+		}
+		return m, nil
+
+	case " ", "enter":
+		if subs := m.tasks[i].Subtasks; len(subs) > 0 {
+			m.tasks[i].ToggleSubtask(subs[m.detail.cursor].ID)
+			m.rebuildItems()
+			return m, m.saveTasks
+		}
+		return m, nil
+
+	case "n":
+		m.detail.adding = true
+		m.detail.newSubtask.Focus()
+		return m, textinput.Blink
+
+	case "d":
+		if subs := m.tasks[i].Subtasks; len(subs) > 0 {
+			m.tasks[i].Subtasks = append(subs[:m.detail.cursor], subs[m.detail.cursor+1:]...)
+			if m.detail.cursor >= len(m.tasks[i].Subtasks) && m.detail.cursor > 0 {
+				m.detail.cursor--
+			}
+			m.rebuildItems()
+			return m, m.saveTasks
+		}
+		return m, nil
+	}
+	return m, nil
+}
+
+// updateDetailAdding handles key messages while the inline "new subtask"
+// text input is focused.
+func (m Model) updateDetailAdding(msg tea.KeyMsg, taskIndex int) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		m.detail.adding = false
+		m.detail.newSubtask.Blur()
+		m.detail.newSubtask.SetValue("")
+		return m, nil
+
+	case "enter":
+		if title := strings.TrimSpace(m.detail.newSubtask.Value()); title != "" {
+			m.tasks[taskIndex].AddSubtask(title)
+			m.rebuildItems()
+		}
+		m.detail.adding = false
+		m.detail.newSubtask.Blur()
+		m.detail.newSubtask.SetValue("")
+		return m, m.saveTasks
+	}
+
+	var cmd tea.Cmd
+	m.detail.newSubtask, cmd = m.detail.newSubtask.Update(msg)
+	return m, cmd
 }

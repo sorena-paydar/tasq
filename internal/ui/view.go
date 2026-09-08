@@ -9,6 +9,8 @@ func (m Model) View() string {
 		body = m.form.View(m.styles)
 	case screenConfirmDelete:
 		body = m.confirmDeleteView()
+	case screenDetail:
+		body = m.detailView()
 	default:
 		body = m.list.View() + "\n" + m.styles.Dim.Render(m.statusLine())
 	}
@@ -33,6 +35,14 @@ func (m Model) statusLine() string {
 		line += "  ·  tag: all (F)"
 	}
 	return line
+}
+
+func (m Model) detailView() string {
+	i := m.taskIndex(m.detail.taskID)
+	if i < 0 {
+		return "task not found"
+	}
+	return m.detail.View(m.tasks[i], m.styles)
 }
 
 func (m Model) confirmDeleteView() string {

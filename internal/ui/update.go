@@ -9,8 +9,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// force-quit) via its default KeyMap, so no explicit quit handling is
 	// needed here yet. Later commits will intercept app-level keys (n, e,
 	// d, ...) before falling through to m.list.Update.
-	if wsm, ok := msg.(tea.WindowSizeMsg); ok {
-		m.list.SetSize(wsm.Width, wsm.Height)
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.list.SetSize(msg.Width, msg.Height)
+		return m, nil
+
+	case tasksLoadedMsg:
+		m.err = msg.err
+		if msg.tasks != nil {
+			m.tasks = msg.tasks
+		}
+		m.setItems()
 		return m, nil
 	}
 

@@ -2,16 +2,32 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/sorena-paydar/tasq/internal/store"
 	"github.com/sorena-paydar/tasq/internal/ui"
 )
 
 func main() {
-	p := tea.NewProgram(ui.New(), tea.WithAltScreen())
+	dataFile := flag.String("data-file", "", "path to tasks.json (defaults to the platform config dir)")
+	flag.Parse()
+
+	path := *dataFile
+	if path == "" {
+		var err error
+		path, err = store.TasksFile()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "tasq: fatal:", err)
+			os.Exit(1)
+		}
+	}
+
+	st := store.New(path)
+	p := tea.NewProgram(ui.New(st), tea.WithAltScreen())
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "tasq: fatal:", err)
 		os.Exit(1)

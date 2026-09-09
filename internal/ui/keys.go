@@ -3,9 +3,7 @@ package ui
 import "github.com/charmbracelet/bubbles/key"
 
 // keyMap holds tasq's app-level keybindings — the ones layered on top of
-// list.Model's own navigation/search/quit bindings, which are used as-is.
-// Each one only fires while the persistent command bar is empty (see
-// updateList) — while it holds text, every key types into it instead.
+// list.Model's own navigation/filter/quit bindings, which are used as-is.
 type keyMap struct {
 	New       key.Binding
 	Edit      key.Binding

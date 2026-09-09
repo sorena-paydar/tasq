@@ -7,6 +7,8 @@ import (
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/sorena-paydar/tasq/internal/config"
+	"github.com/sorena-paydar/tasq/internal/model"
 	"github.com/sorena-paydar/tasq/internal/store"
 )
 
@@ -17,17 +19,21 @@ func newTestStore(t *testing.T) *store.Store {
 	return store.New(filepath.Join(t.TempDir(), "tasks.json"))
 }
 
-// newTestHistoryPath returns a fresh temp path for a command history file,
-// so tests exercising history-saving commands write somewhere throwaway.
-func newTestHistoryPath(t *testing.T) string {
-	t.Helper()
-	return filepath.Join(t.TempDir(), "history.json")
-}
-
 // newTestList returns a minimal list.Model suitable for embedding in a
 // Model constructed by hand in tests.
 func newTestList() list.Model {
 	return list.New(nil, newTaskDelegate(DarkTheme), 0, 0)
+}
+
+// newTestModelWithTask returns a fully-constructed Model (real store,
+// default config/theme) seeded with a single task titled title.
+func newTestModelWithTask(t *testing.T, title string) Model {
+	t.Helper()
+	st := newTestStore(t)
+	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"))
+	m.tasks = []model.Task{model.NewTask(title)}
+	m.rebuildItems()
+	return m
 }
 
 // keyMsg builds a tea.KeyMsg for the handful of keys tests need to send.

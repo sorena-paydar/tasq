@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
@@ -15,13 +14,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		innerW, innerH := m.frameContentSize()
-		// Reserve three lines under the list: the status line, a divider,
-		// and the persistent command bar (see view.go's default case).
+		// Reserve one line under the list for the status line (see
+		// view.go's listView).
 		m.list.SetSize(innerW, max(0, innerH-listBottomChromeHeight))
-		// Without an explicit Width, textinput doesn't constrain its own
-		// render width at all, so a long typed command (or the bar's own
-		// placeholder hint) could grow the frame wider than the terminal.
-		m.cmdBar.Width = max(0, innerW-len(m.cmdBar.Prompt)-1)
 		return m, nil
 
 	case tasksLoadedMsg:
@@ -37,10 +32,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case configSavedMsg:
-		m.err = msg.err
-		return m, nil
-
-	case historySavedMsg:
 		m.err = msg.err
 		return m, nil
 
@@ -68,55 +59,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	var cmd1, cmd2 tea.Cmd
+	var cmd tea.Cmd
 	switch {
 	case m.screen == screenForm:
-		cmd1 = m.form.Update(msg)
+		cmd = m.form.Update(msg)
 	case m.screen == screenDetail && m.detail.adding:
-		m.detail.newSubtask, cmd1 = m.detail.newSubtask.Update(msg)
+		m.detail.newSubtask, cmd = m.detail.newSubtask.Update(msg)
 	case m.screen == screenList:
-		// Both stay "live" for non-key messages (e.g. the cursor-blink
-		// tick) regardless of which one keystrokes are currently going to.
-		m.cmdBar, cmd1 = m.cmdBar.Update(msg)
-		m.list, cmd2 = m.list.Update(msg)
+		m.list, cmd = m.list.Update(msg)
 	}
-	return m, tea.Batch(cmd1, cmd2)
+	return m, cmd
 }
 
-// updateList handles key messages while the list screen is active. The
-// command bar has no separate "focus" step — it's always ready to type
-// into, Claude-Code-style — so the rule is: while it's empty, a key that
-// matches one of tasq's own shortcuts (or list.Model's search/quit) fires
-// immediately; once it holds any text, every key goes into it until enter
-// runs the command or esc clears it. ↑/↓ recall command history, like a
-// real shell, rather than moving the list — pgup/pgdn/home/end and
-// ctrl+c always work regardless, so paging and quitting never require
-// clearing the bar first.
+// updateList handles key messages while the list screen is active.
+// list.Model's own KeyMap already handles quit/force-quit, nav, and
+// filtering; app-level keys are only intercepted while the user isn't
+// actively typing into the fuzzy filter.
 func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.String() == "ctrl+c" {
-		return m, tea.Quit
-	}
-
-	if m.list.FilterState() == list.Filtering {
-		// list.Model's own built-in fuzzy filter (ctrl+f) owns every key
-		// until it's accepted or canceled.
-		var cmd tea.Cmd
-		m.list, cmd = m.list.Update(msg)
-		return m, cmd
-	}
-
-	switch msg.Type {
-	case tea.KeyUp:
-		return m.historyPrev(), nil
-	case tea.KeyDown:
-		return m.historyNext(), nil
-	case tea.KeyPgUp, tea.KeyPgDown, tea.KeyHome, tea.KeyEnd:
-		var cmd tea.Cmd
-		m.list, cmd = m.list.Update(msg)
-		return m, cmd
-	}
-
-	if m.cmdBar.Value() == "" {
+	if m.list.FilterState() != list.Filtering {
 		switch {
 		case key.Matches(msg, m.keys.New):
 			return m.startNewTask(), nil
@@ -156,73 +116,12 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 		case key.Matches(msg, m.keys.Help):
 			return m.openHelp(), nil
-
-		case key.Matches(msg, m.list.KeyMap.Filter), key.Matches(msg, m.list.KeyMap.Quit):
-			var cmd tea.Cmd
-			m.list, cmd = m.list.Update(msg)
-			return m, cmd
 		}
 	}
 
-	switch msg.String() {
-	case "esc":
-		m.cmdBar.SetValue("")
-		m.err = nil
-		m.resetHistoryBrowsing()
-		return m, nil
-
-	case "enter":
-		text := strings.TrimSpace(m.cmdBar.Value())
-		m.cmdBar.SetValue("")
-		newModel, runCmd := m.runCommand(text)
-		m = newModel.(Model)
-		m, recordCmd := m.recordCommand(text)
-		return m, tea.Batch(runCmd, recordCmd)
-	}
-
-	// Any other key is typed into the bar — editing it exits history-
-	// recall mode (see resetHistoryBrowsing), matching a real shell: once
-	// you start changing a recalled line, ↑/↓ start a fresh recall rather
-	// than continuing the old one.
-	m.resetHistoryBrowsing()
 	var cmd tea.Cmd
-	m.cmdBar, cmd = m.cmdBar.Update(msg)
+	m.list, cmd = m.list.Update(msg)
 	return m, cmd
-}
-
-// runCommand executes a command typed into the command bar (with or
-// without a leading "/"). Each command shares its implementation with the
-// equivalent single-key shortcut in updateList — see the helpers on Model
-// (startNewTask, cycleTheme, etc.) — so the two entry points can't drift.
-func (m Model) runCommand(text string) (tea.Model, tea.Cmd) {
-	verb := strings.ToLower(strings.TrimPrefix(text, "/"))
-	switch verb {
-	case "":
-		return m, nil
-	case "create", "new":
-		return m.startNewTask(), nil
-	case "edit":
-		return m.startEditSelected(), nil
-	case "delete":
-		return m.startDeleteSelected(), nil
-	case "toggle", "done":
-		return m.toggleSelected()
-	case "sort":
-		return m.cycleSort(), nil
-	case "filter":
-		m.filter.Project = nextFilterValue(distinctProjects(m.tasks), m.filter.Project)
-		m.rebuildItems()
-		return m, nil
-	case "theme":
-		return m.cycleTheme()
-	case "help":
-		return m.openHelp(), nil
-	case "quit", "exit":
-		return m, tea.Quit
-	default:
-		m.err = fmt.Errorf("unknown command %q — try /create, /edit, /delete, /toggle, /sort, /theme, /help, or /quit", "/"+verb)
-		return m, nil
-	}
 }
 
 // updateForm handles key messages while the add/edit form is active.

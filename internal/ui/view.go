@@ -17,12 +17,12 @@ import (
 //   - frameBoxSize: the box size *excluding* the border's own corner/edge
 //     characters — border chars are added on top of it.
 //   - frameContentSize: the actual text budget inside the padding, which
-//     is what list.SetSize, cmdBar.Width, and the status line's truncation
-//     must respect. Always frameBoxSize - framePaddingOverhead. Getting
-//     this distinction wrong doesn't error or panic — it just makes
-//     content sized to the wrong number 2 cells too wide, silently
-//     wrapping in a way that goes unnoticed until something long enough
-//     triggers it (as happened once already — see
+//     is what list.SetSize and the status line's truncation must
+//     respect. Always frameBoxSize - framePaddingOverhead. Getting this
+//     distinction wrong doesn't error or panic — it just makes content
+//     sized to the wrong number 2 cells too wide, silently wrapping in a
+//     way that goes unnoticed until something long enough triggers it
+//     (as happened once already — see
 //     TestRenderFrameLinesAllMatchTerminalWidth).
 const (
 	frameBorderOverhead  = 2 // left+right border, added on top of frameBoxSize
@@ -33,14 +33,13 @@ const (
 const frameTitle = "✦ tasq"
 
 // listBottomChromeHeight is the number of lines the list screen renders
-// below m.list.View() itself: a toast line, the status line, a divider
-// rule, and the persistent command bar. Each of those four must always
-// render as exactly one terminal line — see listView, which truncates the
-// status line and renders the toast line even when empty (a blank line)
-// to guarantee that — or this budget (and list.SetSize, which reserves
-// exactly this much room) silently goes out of sync with what's actually
-// on screen.
-const listBottomChromeHeight = 4
+// below m.list.View() itself: a toast line and the status line. Both must
+// always render as exactly one terminal line — see listView, which
+// truncates the status line and renders the toast line even when empty
+// (a blank line) to guarantee that — or this budget (and list.SetSize,
+// which reserves exactly this much room) silently goes out of sync with
+// what's actually on screen.
+const listBottomChromeHeight = 2
 
 func (m Model) View() string {
 	var body string
@@ -64,25 +63,22 @@ func (m Model) View() string {
 	return m.renderFrame(body)
 }
 
-// listView renders the task list plus its bottom chrome: a toast line, a
-// status line, a divider, and the persistent command bar.
+// listView renders the task list plus its bottom chrome: a toast line and
+// the status line.
 func (m Model) listView() string {
 	innerW, _ := m.frameContentSize()
 	// The status line's content is dynamic (sort mode, filenames-shaped
 	// project/tag names) and otherwise has no hard length limit, so it's
 	// truncated defensively to one line — a wrapped second line would
 	// silently throw off listBottomChromeHeight's fixed budget and push
-	// the command bar (or the frame's own bottom border) out of place.
+	// the frame's own bottom border out of place.
 	status := ansi.Truncate(m.statusLine(), max(0, innerW), "…")
-	divider := strings.Repeat("─", max(0, innerW))
 	// Rendered even when empty (as a blank line) so the toast doesn't
 	// change how many lines listView produces — see listBottomChromeHeight.
 	toast := m.styles.Success.Render(ansi.Truncate(m.toast, max(0, innerW), "…"))
 	return m.list.View() + "\n" +
 		toast + "\n" +
-		m.styles.Dim.Render(status) + "\n" +
-		m.styles.Dim.Render(divider) + "\n" +
-		m.cmdBar.View()
+		m.styles.Dim.Render(status)
 }
 
 // frameBoxSize returns the outer box's size, excluding the border
@@ -155,8 +151,8 @@ func sectionDivider(label string, width int, styles Styles) string {
 }
 
 // statusLine summarizes the active sort mode, project/tag filter, and how
-// to reach the command bar and help — most useful info first, since
-// listView truncates this on narrow terminals.
+// to reach help — most useful info first, since listView truncates this
+// on narrow terminals.
 func (m Model) statusLine() string {
 	line := fmt.Sprintf("sort: %s (s)", m.sort)
 	if m.filter.Project != "" {

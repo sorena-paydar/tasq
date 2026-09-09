@@ -8,7 +8,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/sorena-paydar/tasq/internal/config"
-	"github.com/sorena-paydar/tasq/internal/history"
 	"github.com/sorena-paydar/tasq/internal/model"
 )
 
@@ -51,7 +50,7 @@ func TestNewAppliesThemeFromConfig(t *testing.T) {
 	st := newTestStore(t)
 	cfg := config.Config{Theme: "dracula", DefaultSort: model.SortByPriority, ShowDone: false}
 
-	m := New(st, cfg, filepath.Join(t.TempDir(), "config.json"), history.History{}, newTestHistoryPath(t))
+	m := New(st, cfg, filepath.Join(t.TempDir(), "config.json"))
 
 	if m.theme.Name != "dracula" {
 		t.Errorf("theme = %q, want %q", m.theme.Name, "dracula")
@@ -96,7 +95,7 @@ func TestSaveConfigPersistsCurrentTheme(t *testing.T) {
 
 func TestThemeKeyCyclesAndTriggersSave(t *testing.T) {
 	st := newTestStore(t)
-	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"), history.History{}, newTestHistoryPath(t))
+	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"))
 	startIdx := m.themeIdx
 
 	newModel, cmd := m.updateList(keyMsg("t"))
@@ -120,7 +119,7 @@ func TestThemeKeyCyclesAndTriggersSave(t *testing.T) {
 // to submit the form, which most users never discover.
 func TestCreateTaskViaEnterEndToEnd(t *testing.T) {
 	st := newTestStore(t)
-	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"), history.History{}, newTestHistoryPath(t))
+	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"))
 
 	newModel, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m = newModel.(Model)

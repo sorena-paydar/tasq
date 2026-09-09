@@ -4,26 +4,33 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Frame geometry: Styles.Frame draws a rounded border (1 column/row per
-// side) with 1 column of horizontal padding per side. lipgloss's Width()/
-// Height() set the box's OUTER size *including* that padding — padding is
-// carved out of the budget you pass in, not added on top of it — so two
-// different numbers matter here:
-//   - frameBoxSize: what to pass to .Width()/.Height() so the rendered box
-//     (border included) exactly fills the terminal.
+// Frame geometry: the outer box is a rounded border (1 column/row per
+// side) with 1 column of padding per side, drawn by hand in
+// renderTitledBox (rather than via lipgloss's own Border()+Width()) so
+// the app name can be spliced directly into the top border line instead
+// of rendered as a separate row inside the content. Two different widths
+// matter here:
+//   - frameBoxSize: the box size *excluding* the border's own corner/edge
+//     characters — border chars are added on top of it.
 //   - frameContentSize: the actual text budget inside the padding, which
 //     is what list.SetSize, cmdBar.Width, and the status line's truncation
-//     must respect. Getting this distinction wrong doesn't error or panic
-//     — it just makes any content sized to frameBoxSize's numbers 2 cells
-//     too wide, silently wrapping in a way that goes unnoticed until
-//     something long enough triggers it.
+//     must respect. Always frameBoxSize - framePaddingOverhead. Getting
+//     this distinction wrong doesn't error or panic — it just makes
+//     content sized to the wrong number 2 cells too wide, silently
+//     wrapping in a way that goes unnoticed until something long enough
+//     triggers it (as happened once already — see
+//     TestRenderFrameLinesAllMatchTerminalWidth).
 const (
-	frameBorderOverhead  = 2 // left+right border, consumed by Width()/Height()
-	framePaddingOverhead = 2 // left+right padding, ALSO consumed by Width() (no vertical padding, so Height() has none)
+	frameBorderOverhead  = 2 // left+right border, added on top of frameBoxSize
+	framePaddingOverhead = 2 // left+right padding, inside frameBoxSize
 )
+
+// frameTitle is the app name spliced into the outer frame's top border.
+const frameTitle = "✦ tasq"
 
 // listBottomChromeHeight is the number of lines the list screen renders
 // below m.list.View() itself: a toast line, the status line, a divider
@@ -58,8 +65,7 @@ func (m Model) View() string {
 }
 
 // listView renders the task list plus its bottom chrome: a toast line, a
-// status line, a divider, and the persistent command bar — tasq's answer
-// to Claude Code's own always-present prompt.
+// status line, a divider, and the persistent command bar.
 func (m Model) listView() string {
 	innerW, _ := m.frameContentSize()
 	// The status line's content is dynamic (sort mode, filenames-shaped
@@ -79,8 +85,8 @@ func (m Model) listView() string {
 		m.cmdBar.View()
 }
 
-// frameBoxSize returns the size to pass to Styles.Frame's Width()/
-// Height() so the rendered box (border included) exactly fills the
+// frameBoxSize returns the outer box's size, excluding the border
+// characters themselves (see renderTitledBox), sized to fill the
 // terminal's current size (m.width/m.height, from the last
 // tea.WindowSizeMsg).
 func (m Model) frameBoxSize() (width, height int) {
@@ -95,12 +101,57 @@ func (m Model) frameContentSize() (width, height int) {
 	return max(0, boxW-framePaddingOverhead), boxH // no vertical padding
 }
 
-// renderFrame wraps content in tasq's outer rounded, accent-colored
-// border, sized to fill the terminal — the Claude-Code-style boxed panel
-// every screen renders inside of.
+// renderFrame wraps content in tasq's outer rounded border with the app
+// name spliced into the top border line, sized to fill the terminal.
 func (m Model) renderFrame(content string) string {
 	w, h := m.frameBoxSize()
-	return m.styles.Frame.Width(w).Height(h).Render(content)
+	return renderTitledBox(frameTitle, content, w, h, m.styles.FrameBorder, m.styles.FrameTitle)
+}
+
+// renderTitledBox draws content inside a rounded border box. boxW/boxH
+// (as returned by frameBoxSize) exclude the border characters — the
+// rendered box ends up boxW+2 columns by boxH+2 rows — with 1 column of
+// padding inside the border on each side and title spliced directly into
+// the top border line, e.g. "╭─ ✦ tasq ─────╮", instead of as a separate
+// row inside the content.
+func renderTitledBox(title, content string, boxW, boxH int, borderStyle, titleStyle lipgloss.Style) string {
+	contentW := max(0, boxW-framePaddingOverhead)
+
+	var b strings.Builder
+
+	styledTitle := " " + titleStyle.Render(title) + " "
+	fillW := max(0, boxW-lipgloss.Width(styledTitle))
+	b.WriteString(borderStyle.Render("╭") + styledTitle + borderStyle.Render(strings.Repeat("─", fillW)) + borderStyle.Render("╮"))
+
+	lines := strings.Split(content, "\n")
+	for i := 0; i < boxH; i++ {
+		var line string
+		if i < len(lines) {
+			line = lines[i]
+		}
+		if w := lipgloss.Width(line); w < contentW {
+			line += strings.Repeat(" ", contentW-w)
+		}
+		b.WriteString("\n")
+		b.WriteString(borderStyle.Render("│") + " " + line + " " + borderStyle.Render("│"))
+	}
+
+	b.WriteString("\n")
+	b.WriteString(borderStyle.Render("╰" + strings.Repeat("─", boxW) + "╯"))
+	return b.String()
+}
+
+// sectionDivider renders a full-width "── Label ──────" rule used to
+// separate parts of a screen (e.g. Notes from Subtasks on the detail
+// screen). An empty label renders a plain rule.
+func sectionDivider(label string, width int, styles Styles) string {
+	width = max(0, width)
+	if label == "" {
+		return styles.SectionRule.Render(strings.Repeat("─", width))
+	}
+	styledLabel := " " + styles.SectionHeader.Render(label) + " "
+	remaining := max(0, width-lipgloss.Width(styledLabel)-1)
+	return styles.SectionRule.Render("─") + styledLabel + styles.SectionRule.Render(strings.Repeat("─", remaining))
 }
 
 // statusLine summarizes the active sort mode, project/tag filter, and how
@@ -126,7 +177,8 @@ func (m Model) detailView() string {
 	if i < 0 {
 		return "task not found"
 	}
-	return m.detail.View(m.tasks[i], m.styles)
+	innerW, _ := m.frameContentSize()
+	return m.detail.View(m.tasks[i], m.styles, innerW)
 }
 
 func (m Model) confirmDeleteView() string {

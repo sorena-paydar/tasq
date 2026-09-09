@@ -47,6 +47,19 @@ var ClaudeTheme = Theme{
 	Success: lipgloss.Color("#4CAF7D"),
 }
 
+// TokyoNightTheme ports the popular Tokyo Night color scheme: a deep
+// blue-gray background implied by the terminal, lavender/blue accents,
+// and muted status colors. It's tasq's default.
+var TokyoNightTheme = Theme{
+	Name:    "tokyonight",
+	Base:    lipgloss.Color("#c0caf5"),
+	Subtle:  lipgloss.Color("#565f89"),
+	Accent:  lipgloss.Color("#7aa2f7"),
+	Danger:  lipgloss.Color("#f7768e"),
+	Warning: lipgloss.Color("#e0af68"),
+	Success: lipgloss.Color("#9ece6a"),
+}
+
 // DarkTheme is a plain, no-brand dark color theme.
 var DarkTheme = Theme{
 	Name:    "dark",
@@ -82,11 +95,11 @@ var DraculaTheme = Theme{
 
 // Themes is every built-in theme, in cycling order. 't' advances through
 // them; the first whose Name matches config.Config.Theme is used on
-// startup (falling back to Themes[0], ClaudeTheme, if none match).
-var Themes = []Theme{ClaudeTheme, DarkTheme, LightTheme, DraculaTheme}
+// startup (falling back to Themes[0], TokyoNightTheme, if none match).
+var Themes = []Theme{TokyoNightTheme, ClaudeTheme, DarkTheme, LightTheme, DraculaTheme}
 
 // themeIndexByName returns the index of the theme named name in Themes, or
-// 0 (ClaudeTheme) if no theme has that name.
+// 0 (TokyoNightTheme) if no theme has that name.
 func themeIndexByName(name string) int {
 	for i, t := range Themes {
 		if t.Name == name {
@@ -96,12 +109,12 @@ func themeIndexByName(name string) int {
 	return 0
 }
 
-// applyListChrome retints list.Model's own chrome (currently just its
-// title bar) to match theme, since list.DefaultStyles() otherwise hardcodes
-// its own colors independent of tasq's Theme.
+// applyListChrome retints list.Model's own chrome to match theme, since
+// list.DefaultStyles() otherwise hardcodes its own colors independent of
+// tasq's Theme. The app's own title now lives in the outer frame's border
+// (see renderTitledBox) rather than list's own title bar, so that bar is
+// hidden entirely — only its "N items" status line remains, retinted here.
 func applyListChrome(l *list.Model, theme Theme) {
-	l.Styles.Title = lipgloss.NewStyle().
-		Background(theme.Accent).
-		Foreground(theme.Base).
-		Padding(0, 1)
+	l.SetShowTitle(false)
+	l.Styles.StatusBar = lipgloss.NewStyle().Foreground(theme.Subtle)
 }

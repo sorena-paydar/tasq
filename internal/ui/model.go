@@ -91,7 +91,6 @@ func New(st *store.Store, cfg config.Config, configPath string, hist history.His
 	theme := Themes[themeIdx]
 
 	l := list.New(nil, newTaskDelegate(theme), 0, 0)
-	l.Title = "✦ tasq"
 	applyListChrome(&l, theme)
 	// Free "/" for the command bar (Claude Code uses it for slash
 	// commands); list's own fuzzy search moves to ctrl+f instead.

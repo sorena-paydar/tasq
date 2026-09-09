@@ -12,26 +12,34 @@ type Styles struct {
 	Dim         lipgloss.Style
 	Success     lipgloss.Style
 	FilterMatch lipgloss.Style
-	// Frame is the rounded, accent-colored border every screen renders
-	// inside of (see Model.renderFrame), echoing Claude Code's own boxed
-	// panels. Its Width/Height are set per-render from the terminal size,
-	// not baked in here.
-	Frame lipgloss.Style
+
+	// FrameBorder colors the outer box's border line characters; FrameTitle
+	// styles the app name spliced directly into its top border line — see
+	// renderTitledBox — rather than as a separate title bar inside the
+	// content.
+	FrameBorder lipgloss.Style
+	FrameTitle  lipgloss.Style
+
+	// SectionHeader/SectionRule render a "── Label ──────" full-width
+	// divider (see sectionDivider) that separates parts of a screen, e.g.
+	// Notes from Subtasks on the detail screen.
+	SectionHeader lipgloss.Style
+	SectionRule   lipgloss.Style
 }
 
 // NewStyles derives a Styles set from t.
 func NewStyles(t Theme) Styles {
 	return Styles{
-		Title:       lipgloss.NewStyle().Bold(true).Foreground(t.Base),
-		Selected:    lipgloss.NewStyle().Bold(true).Foreground(t.Accent),
-		Overdue:     lipgloss.NewStyle().Bold(true).Foreground(t.Danger),
-		Done:        lipgloss.NewStyle().Strikethrough(true).Foreground(t.Subtle),
-		Dim:         lipgloss.NewStyle().Foreground(t.Subtle),
-		Success:     lipgloss.NewStyle().Bold(true).Foreground(t.Success),
-		FilterMatch: lipgloss.NewStyle().Foreground(t.Accent).Underline(true).Bold(true),
-		Frame: lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(t.Accent).
-			Padding(0, 1),
+		Title:         lipgloss.NewStyle().Bold(true).Foreground(t.Base),
+		Selected:      lipgloss.NewStyle().Bold(true).Foreground(t.Accent),
+		Overdue:       lipgloss.NewStyle().Bold(true).Foreground(t.Danger),
+		Done:          lipgloss.NewStyle().Strikethrough(true).Foreground(t.Subtle),
+		Dim:           lipgloss.NewStyle().Foreground(t.Subtle),
+		Success:       lipgloss.NewStyle().Bold(true).Foreground(t.Success),
+		FilterMatch:   lipgloss.NewStyle().Foreground(t.Accent).Underline(true).Bold(true),
+		FrameBorder:   lipgloss.NewStyle().Foreground(t.Accent),
+		FrameTitle:    lipgloss.NewStyle().Bold(true).Foreground(t.Accent),
+		SectionHeader: lipgloss.NewStyle().Bold(true).Foreground(t.Accent),
+		SectionRule:   lipgloss.NewStyle().Foreground(t.Subtle),
 	}
 }

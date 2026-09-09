@@ -63,6 +63,62 @@ func TestRenderFrameProducesABorderedBox(t *testing.T) {
 	}
 }
 
+func TestRenderTitledBoxSplicesTitleIntoTopBorder(t *testing.T) {
+	styles := NewStyles(TokyoNightTheme)
+	got := renderTitledBox("✦ tasq", "hello", 40, 5, styles.FrameBorder, styles.FrameTitle)
+
+	lines := strings.Split(got, "\n")
+	if len(lines) != 7 { // top border + 5 content rows + bottom border
+		t.Fatalf("got %d lines, want 7 (1 top border + boxH content rows + 1 bottom border)", len(lines))
+	}
+	if !strings.Contains(lines[0], "tasq") {
+		t.Errorf("top border line = %q, want it to contain the title", lines[0])
+	}
+	for i := 1; i < len(lines)-1; i++ {
+		if strings.Contains(lines[i], "tasq") {
+			t.Errorf("content line %d = %q, title should only appear in the top border", i, lines[i])
+		}
+	}
+	if !strings.Contains(lines[1], "hello") {
+		t.Errorf("first content line = %q, want it to contain %q", lines[1], "hello")
+	}
+}
+
+func TestRenderTitledBoxAllLinesMatchWidth(t *testing.T) {
+	styles := NewStyles(TokyoNightTheme)
+	boxW, boxH := 60, 8
+	got := renderTitledBox("✦ tasq", strings.Repeat("x", boxW-framePaddingOverhead), boxW, boxH, styles.FrameBorder, styles.FrameTitle)
+
+	wantWidth := boxW + frameBorderOverhead
+	for i, line := range strings.Split(got, "\n") {
+		if w := ansi.StringWidth(line); w != wantWidth {
+			t.Errorf("line %d width = %d, want %d: %q", i, w, wantWidth, line)
+		}
+	}
+}
+
+func TestSectionDividerWithLabel(t *testing.T) {
+	styles := NewStyles(TokyoNightTheme)
+	got := sectionDivider("Notes", 30, styles)
+
+	if !strings.Contains(got, "Notes") {
+		t.Errorf("sectionDivider() = %q, want it to contain the label", got)
+	}
+	if w := ansi.StringWidth(got); w != 30 {
+		t.Errorf("sectionDivider() width = %d, want 30", w)
+	}
+}
+
+func TestSectionDividerNoLabelIsPlainRule(t *testing.T) {
+	got := sectionDivider("", 20, NewStyles(TokyoNightTheme))
+	if w := ansi.StringWidth(got); w != 20 {
+		t.Errorf("sectionDivider(\"\", 20, ...) width = %d, want 20", w)
+	}
+	if strings.Trim(got, "─") != "" {
+		t.Errorf("sectionDivider(\"\", ...) = %q, want only rule characters", got)
+	}
+}
+
 // TestRenderFrameLinesAllMatchTerminalWidth is a regression test for a bug
 // where renderFrame passed frameContentSize's (padding-excluded) width to
 // Styles.Frame.Width(), which lipgloss treats as *including* padding —

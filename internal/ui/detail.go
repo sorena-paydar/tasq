@@ -39,7 +39,7 @@ func newDetailModel(t model.Task) detailModel {
 }
 
 // View renders the detail screen for task, the live data behind d.taskID.
-func (d detailModel) View(task model.Task, styles Styles) string {
+func (d detailModel) View(task model.Task, styles Styles, width int) string {
 	var b strings.Builder
 
 	b.WriteString(styles.Title.Render(task.Title))
@@ -54,7 +54,7 @@ func (d detailModel) View(task model.Task, styles Styles) string {
 		b.WriteString("\n\n")
 	}
 
-	b.WriteString(styles.Dim.Render("Notes"))
+	b.WriteString(sectionDivider("Notes", width, styles))
 	b.WriteString("\n")
 	if task.Notes == "" {
 		b.WriteString(styles.Dim.Render("(none)"))
@@ -64,7 +64,7 @@ func (d detailModel) View(task model.Task, styles Styles) string {
 	b.WriteString("\n\n")
 
 	done, total := task.SubtaskProgress()
-	b.WriteString(styles.Dim.Render(fmt.Sprintf("Subtasks (%d/%d)", done, total)))
+	b.WriteString(sectionDivider(fmt.Sprintf("Subtasks (%d/%d)", done, total), width, styles))
 	b.WriteString("\n")
 
 	if total == 0 {

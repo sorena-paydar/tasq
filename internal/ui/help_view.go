@@ -43,6 +43,14 @@ func (m Model) newHelpKeyMap() helpKeyMap {
 func (m Model) helpView() string {
 	hv := help.New()
 	hv.ShowAll = true
+	// Without this, FullHelpView doesn't wrap or truncate at all — a wide
+	// enough set of columns would render a line wider than the frame,
+	// breaking the border's alignment on just that row. Width tells it to
+	// drop trailing columns (with an ellipsis) instead once it would
+	// overflow, which is the library's own built-in fix for exactly this.
+	innerW, _ := m.frameContentSize()
+	hv.Width = innerW
+
 	return m.styles.Title.Render("tasq — keybindings") + "\n\n" +
 		hv.View(m.newHelpKeyMap()) + "\n\n" +
 		m.styles.Dim.Render("press any key to close")

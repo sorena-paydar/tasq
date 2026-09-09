@@ -15,7 +15,7 @@ func TestDetailViewShowsNotesAndSubtaskProgress(t *testing.T) {
 	task.ToggleSubtask(task.Subtasks[0].ID)
 
 	d := newDetailModel(task)
-	got := d.View(task, NewStyles(DarkTheme))
+	got := d.View(task, NewStyles(DarkTheme), 60)
 
 	for _, want := range []string{"plan trip", "remember passports", "Subtasks (1/2)", "book flights", "pack bags"} {
 		if !strings.Contains(got, want) {
@@ -28,7 +28,7 @@ func TestDetailViewNoSubtasksShowsHint(t *testing.T) {
 	task := model.NewTask("bare task")
 	d := newDetailModel(task)
 
-	got := d.View(task, NewStyles(DarkTheme))
+	got := d.View(task, NewStyles(DarkTheme), 60)
 	if !strings.Contains(got, "none yet") {
 		t.Errorf("View() with no subtasks expected a hint, got:\n%s", got)
 	}

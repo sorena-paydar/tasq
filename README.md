@@ -134,14 +134,19 @@ due date is also shown in both calendars on its subtasks & notes screen
 
 ## Themes
 
-Built in: `claude` (default — Claude Code's own rust/orange palette),
-`dark`, `light`, `dracula`. Cycle with `t`; your choice is remembered in
-`config.json`. Every screen renders inside a rounded, accent-colored
-border that fills the terminal, echoing Claude Code's own boxed-panel
-look.
+Built in: `tokyonight` (default — a port of the popular Tokyo Night color
+scheme), `claude` (Claude Code's own rust/orange palette), `dark`,
+`light`, `dracula`. Cycle with `t`; your choice is remembered in
+`config.json`.
 
 ## Look & feel
 
+- **Titled border** — every screen renders inside a rounded border with
+  the app name spliced directly into the top border line
+  (`╭─ ✦ tasq ─...─╮`) rather than as a separate bar inside the content.
+- **Section dividers** — the subtasks & notes screen labels its Notes and
+  Subtasks sections with a full-width `── Label ──────` rule instead of
+  plain dim text.
 - **Priority pills** — a colored dot for every task; high/urgent tasks
   additionally get their priority spelled out (`● urgent`) so the ones
   that matter most stand out, while low/medium stay a plain dot.

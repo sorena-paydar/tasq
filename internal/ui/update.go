@@ -40,6 +40,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.err = msg.err
 		return m, nil
 
+	case historySavedMsg:
+		m.err = msg.err
+		return m, nil
+
 	case toastClearMsg:
 		if msg.gen == m.toastGen {
 			m.toast = ""
@@ -84,9 +88,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // into, Claude-Code-style — so the rule is: while it's empty, a key that
 // matches one of tasq's own shortcuts (or list.Model's search/quit) fires
 // immediately; once it holds any text, every key goes into it until enter
-// runs the command or esc clears it. Plain navigation (arrows/paging) and
-// ctrl+c always work regardless, so browsing never requires clearing the
-// bar first.
+// runs the command or esc clears it. ↑/↓ recall command history, like a
+// real shell, rather than moving the list — pgup/pgdn/home/end and
+// ctrl+c always work regardless, so paging and quitting never require
+// clearing the bar first.
 func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if msg.String() == "ctrl+c" {
 		return m, tea.Quit
@@ -101,7 +106,11 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	switch msg.Type {
-	case tea.KeyUp, tea.KeyDown, tea.KeyPgUp, tea.KeyPgDown, tea.KeyHome, tea.KeyEnd:
+	case tea.KeyUp:
+		return m.historyPrev(), nil
+	case tea.KeyDown:
+		return m.historyNext(), nil
+	case tea.KeyPgUp, tea.KeyPgDown, tea.KeyHome, tea.KeyEnd:
 		var cmd tea.Cmd
 		m.list, cmd = m.list.Update(msg)
 		return m, cmd
@@ -159,14 +168,23 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "esc":
 		m.cmdBar.SetValue("")
 		m.err = nil
+		m.resetHistoryBrowsing()
 		return m, nil
 
 	case "enter":
 		text := strings.TrimSpace(m.cmdBar.Value())
 		m.cmdBar.SetValue("")
-		return m.runCommand(text)
+		newModel, runCmd := m.runCommand(text)
+		m = newModel.(Model)
+		m, recordCmd := m.recordCommand(text)
+		return m, tea.Batch(runCmd, recordCmd)
 	}
 
+	// Any other key is typed into the bar — editing it exits history-
+	// recall mode (see resetHistoryBrowsing), matching a real shell: once
+	// you start changing a recalled line, ↑/↓ start a fresh recall rather
+	// than continuing the old one.
+	m.resetHistoryBrowsing()
 	var cmd tea.Cmd
 	m.cmdBar, cmd = m.cmdBar.Update(msg)
 	return m, cmd

@@ -17,6 +17,13 @@ func newTestStore(t *testing.T) *store.Store {
 	return store.New(filepath.Join(t.TempDir(), "tasks.json"))
 }
 
+// newTestHistoryPath returns a fresh temp path for a command history file,
+// so tests exercising history-saving commands write somewhere throwaway.
+func newTestHistoryPath(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(t.TempDir(), "history.json")
+}
+
 // newTestList returns a minimal list.Model suitable for embedding in a
 // Model constructed by hand in tests.
 func newTestList() list.Model {

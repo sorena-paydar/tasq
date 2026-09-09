@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/sorena-paydar/tasq/internal/config"
+	"github.com/sorena-paydar/tasq/internal/history"
 	"github.com/sorena-paydar/tasq/internal/model"
 	"github.com/sorena-paydar/tasq/internal/store"
 )
@@ -46,6 +47,15 @@ type Model struct {
 	// prompt — so "is it empty" (not Focused()) is what updateList checks
 	// to decide whether single-key shortcuts fire or a key gets typed.
 	cmdBar textinput.Model
+	// historyPath is where cmdHistory is persisted (like a real shell's
+	// ~/.bash_history). cmdHistory is oldest-first; historyIdx is -1 while
+	// live-typing, or an index into cmdHistory while ↑/↓ are recalling a
+	// past command, in which case historyDraft holds what was being typed
+	// before recall started, restored when ↓ passes the newest entry.
+	historyPath  string
+	cmdHistory   []string
+	historyIdx   int
+	historyDraft string
 	// deleteTargetID is the task awaiting confirmation on screenConfirmDelete.
 	deleteTargetID string
 	// sort is the active display order for the list screen.
@@ -71,11 +81,12 @@ type Model struct {
 }
 
 // New constructs the root Model backed by st, seeded from cfg (the active
-// theme, default sort mode, and show-done preference). Tasks are loaded
+// theme, default sort mode, and show-done preference) and hist (past
+// command bar commands, recalled with ↑/↓). Tasks are loaded
 // asynchronously in Init, so the list starts empty until the load
-// completes. configPath is where theme/sort/show-done changes are
-// persisted back to.
-func New(st *store.Store, cfg config.Config, configPath string) Model {
+// completes. configPath/historyPath are where changes are persisted back
+// to.
+func New(st *store.Store, cfg config.Config, configPath string, hist history.History, historyPath string) Model {
 	themeIdx := themeIndexByName(cfg.Theme)
 	theme := Themes[themeIdx]
 
@@ -95,17 +106,20 @@ func New(st *store.Store, cfg config.Config, configPath string) Model {
 	cmdBar.Focus()
 
 	return Model{
-		list:       l,
-		store:      st,
-		configPath: configPath,
-		theme:      theme,
-		themeIdx:   themeIdx,
-		styles:     NewStyles(theme),
-		keys:       newKeyMap(),
-		screen:     screenList,
-		sort:       cfg.DefaultSort,
-		filter:     model.FilterOptions{ShowDone: cfg.ShowDone},
-		cmdBar:     cmdBar,
+		list:        l,
+		store:       st,
+		configPath:  configPath,
+		theme:       theme,
+		themeIdx:    themeIdx,
+		styles:      NewStyles(theme),
+		keys:        newKeyMap(),
+		screen:      screenList,
+		sort:        cfg.DefaultSort,
+		filter:      model.FilterOptions{ShowDone: cfg.ShowDone},
+		cmdBar:      cmdBar,
+		historyPath: historyPath,
+		cmdHistory:  hist.Commands,
+		historyIdx:  -1,
 	}
 }
 
@@ -123,6 +137,11 @@ type tasksSavedMsg struct {
 // configSavedMsg reports the result of persisting settings (theme, sort,
 // show-done) to the config file.
 type configSavedMsg struct {
+	err error
+}
+
+// historySavedMsg reports the result of persisting command history.
+type historySavedMsg struct {
 	err error
 }
 
@@ -147,6 +166,67 @@ func (m Model) saveConfig() tea.Msg {
 		ShowDone:    m.filter.ShowDone,
 	}
 	return configSavedMsg{err: config.Save(m.configPath, cfg)}
+}
+
+// saveHistory persists the command bar's command history.
+func (m Model) saveHistory() tea.Msg {
+	return historySavedMsg{err: history.Save(m.historyPath, history.History{Commands: m.cmdHistory})}
+}
+
+// recordCommand appends cmd to history (skipping blanks and immediate
+// duplicates — see history.Append), exits history-browsing mode, and
+// returns a command to persist it. Called once a command bar command has
+// actually run, mirroring a real shell recording it to ~/.bash_history.
+func (m Model) recordCommand(cmd string) (Model, tea.Cmd) {
+	m.cmdHistory = history.Append(m.cmdHistory, cmd)
+	m.resetHistoryBrowsing()
+	return m, m.saveHistory
+}
+
+// historyPrev recalls the previous (older) command into the bar — like a
+// real shell's up arrow — saving whatever was being typed as a draft the
+// first time it's invoked, so it can be restored by historyNext.
+func (m Model) historyPrev() Model {
+	if len(m.cmdHistory) == 0 {
+		return m
+	}
+	if m.historyIdx == -1 {
+		m.historyDraft = m.cmdBar.Value()
+		m.historyIdx = len(m.cmdHistory) - 1
+	} else if m.historyIdx > 0 {
+		m.historyIdx--
+	}
+	m.cmdBar.SetValue(m.cmdHistory[m.historyIdx])
+	m.cmdBar.CursorEnd()
+	return m
+}
+
+// historyNext moves forward (newer) through history — a real shell's down
+// arrow — restoring the pre-recall draft once it passes the newest entry.
+// A no-op while not currently browsing history.
+func (m Model) historyNext() Model {
+	if m.historyIdx == -1 {
+		return m
+	}
+	if m.historyIdx < len(m.cmdHistory)-1 {
+		m.historyIdx++
+		m.cmdBar.SetValue(m.cmdHistory[m.historyIdx])
+	} else {
+		m.historyIdx = -1
+		m.cmdBar.SetValue(m.historyDraft)
+		m.historyDraft = ""
+	}
+	m.cmdBar.CursorEnd()
+	return m
+}
+
+// resetHistoryBrowsing exits history-recall mode without changing the
+// bar's current text — called whenever the user types or the bar is
+// cleared/submitted, so the next ↑ starts a fresh recall from scratch
+// rather than continuing a stale one.
+func (m *Model) resetHistoryBrowsing() {
+	m.historyIdx = -1
+	m.historyDraft = ""
 }
 
 // selectedTask returns the task backing the list's currently highlighted

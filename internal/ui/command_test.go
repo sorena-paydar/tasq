@@ -8,13 +8,14 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/sorena-paydar/tasq/internal/config"
+	"github.com/sorena-paydar/tasq/internal/history"
 	"github.com/sorena-paydar/tasq/internal/model"
 )
 
 func newTestModelWithTask(t *testing.T, title string) Model {
 	t.Helper()
 	st := newTestStore(t)
-	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"))
+	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"), history.History{}, newTestHistoryPath(t))
 	m.tasks = []model.Task{model.NewTask(title)}
 	m.rebuildItems()
 	return m
@@ -91,26 +92,30 @@ func TestCtrlFOpensListSearchWhileBarIsEmpty(t *testing.T) {
 	}
 }
 
-func TestArrowNavigationWorksEvenWithBarText(t *testing.T) {
+func TestArrowKeysBrowseHistoryNotListEvenWithBarText(t *testing.T) {
 	a := model.NewTask("a")
 	b := model.NewTask("b")
 	st := newTestStore(t)
-	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"))
+	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"), history.History{}, newTestHistoryPath(t))
 	m.tasks = []model.Task{a, b}
 	m.rebuildItems()
+	m.cmdHistory = []string{"/theme"}
 
 	m = typeIntoList(t, m, "hello")
 	if m.list.Index() != 0 {
 		t.Fatalf("initial list index = %d, want 0", m.list.Index())
 	}
 
-	newModel, _ := m.updateList(tea.KeyMsg{Type: tea.KeyDown})
+	// ↑/↓ recall command history now (like a real shell), not list
+	// navigation — see TestPgUpDownHomeEndStillNavigateList for the keys
+	// that do still move the list regardless of bar content.
+	newModel, _ := m.updateList(tea.KeyMsg{Type: tea.KeyUp})
 	m = newModel.(Model)
-	if m.list.Index() != 1 {
-		t.Errorf("list index after down-arrow = %d, want 1 (nav should work even with bar text)", m.list.Index())
+	if m.list.Index() != 0 {
+		t.Errorf("list index after up-arrow = %d, want unchanged 0 (arrows browse history, not the list)", m.list.Index())
 	}
-	if m.cmdBar.Value() != "hello" {
-		t.Errorf("cmdBar value = %q, want unchanged %q", m.cmdBar.Value(), "hello")
+	if m.cmdBar.Value() != "/theme" {
+		t.Errorf("cmdBar value after up-arrow = %q, want recalled history entry %q", m.cmdBar.Value(), "/theme")
 	}
 }
 
@@ -121,6 +126,27 @@ func TestCtrlCAlwaysQuits(t *testing.T) {
 	_, cmd := m.updateList(tea.KeyMsg{Type: tea.KeyCtrlC})
 	if cmd == nil {
 		t.Fatal("expected ctrl+c to return a quit command even mid-typing")
+	}
+}
+
+func TestPgUpDownHomeEndStillNavigateList(t *testing.T) {
+	a := model.NewTask("a")
+	b := model.NewTask("b")
+	st := newTestStore(t)
+	m := New(st, config.Default(), filepath.Join(t.TempDir(), "config.json"), history.History{}, newTestHistoryPath(t))
+	m.tasks = []model.Task{a, b}
+	m.rebuildItems()
+
+	newModel, _ := m.updateList(tea.KeyMsg{Type: tea.KeyEnd})
+	m = newModel.(Model)
+	if m.list.Index() != 1 {
+		t.Errorf("list index after 'end' = %d, want 1", m.list.Index())
+	}
+
+	newModel, _ = m.updateList(tea.KeyMsg{Type: tea.KeyHome})
+	m = newModel.(Model)
+	if m.list.Index() != 0 {
+		t.Errorf("list index after 'home' = %d, want 0", m.list.Index())
 	}
 }
 

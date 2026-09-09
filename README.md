@@ -41,17 +41,18 @@ By default, tasq stores its data under (in order of precedence):
    Support/tasq` on macOS, `~/.config/tasq` on Linux) plus `/tasq`
 4. `~/.tasq` as a last resort
 
-Both `tasks.json` (your tasks) and `config.json` (theme, default sort,
-show-done preference) live in that same directory. Writes are atomic — a
-crash mid-save can't corrupt your task list — and a corrupt data file is
-backed up next to itself (as `tasks.json.bak-<timestamp>`) rather than
-silently discarded.
+`tasks.json` (your tasks), `config.json` (theme, default sort, show-done
+preference), and `history.json` (command bar history) all live in that
+same directory. Writes are atomic — a crash mid-save can't corrupt your
+task list — and a corrupt data file is backed up next to itself (as
+`tasks.json.bak-<timestamp>`) rather than silently discarded.
 
 ## Keybindings
 
 | Key | Action |
 |---|---|
-| `↑`/`↓`, `pgup`/`pgdn`, `home`/`end` | move selection |
+| `pgup`/`pgdn`, `home`/`end` | move selection |
+| `↑`/`↓` | recall previous/next command bar history (see below) |
 | `ctrl+f` | fuzzy search (matches title, project, and tags) |
 | `esc` | clear the command bar / cancel / close overlay / back |
 | `n` | new task |
@@ -70,8 +71,9 @@ silently discarded.
 The `n`/`e`/`d`/... shortcuts above (and `q`) only fire while the command
 bar is empty — see below. Letter-key navigation (vim-style `j`/`k`/`g`/`G`)
 isn't available for the same reason: those letters need to stay typable
-into the bar. Arrow/paging/Home/End keys always move the list regardless
-of what's in the bar.
+into the bar. `↑`/`↓` are dedicated to command history instead of list
+navigation, like a real shell's up-arrow recall — pgup/pgdn/home/end
+still move the list regardless of what's in the bar.
 
 ## Command bar
 
@@ -91,6 +93,13 @@ running anything:
 | `/theme` | `t` |
 | `/help` | `?` |
 | `/quit` (or `/exit`) | `q` |
+
+Every command you run is recorded to history — `↑` recalls the previous
+command, `↓` moves back toward the newest (restoring whatever you were
+mid-typing once you pass it), exactly like a shell's up-arrow. History is
+saved to `history.json` alongside `tasks.json`/`config.json`, so it
+survives restarting tasq, the same way `~/.bash_history` does for a real
+shell.
 
 The leading `/` is optional (`create` works the same as `/create`). The
 rule that makes this coexist with the single-key shortcuts above: they
@@ -150,6 +159,7 @@ look.
 internal/model/   task domain types and pure logic (sort, filter)
 internal/store/   JSON persistence (paths, atomic load/save)
 internal/config/  user settings persistence
+internal/history/ command bar history persistence
 internal/ui/      the Bubble Tea TUI itself
 ```
 
@@ -159,8 +169,8 @@ internal/ui/      the Bubble Tea TUI itself
 go test ./...
 ```
 
-`internal/model`, `internal/store`, and `internal/config` are fully unit
-tested. `internal/ui` keeps as much logic as possible in plain, testable
+`internal/model`, `internal/store`, `internal/config`, and `internal/history`
+are fully unit tested. `internal/ui` keeps as much logic as possible in plain, testable
 functions (form validation, due-date parsing, sort/filter cycling, etc.)
 separate from Bubble Tea's `Update`/`View`, which are exercised with
 targeted `Model`-level tests rather than full terminal-rendering tests.

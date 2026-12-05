@@ -13,9 +13,18 @@ import (
 	"github.com/sorena-paydar/tasq/internal/ui"
 )
 
+// version is overridden at build time via -ldflags "-X main.version=...".
+var version = "dev"
+
 func main() {
 	dataFile := flag.String("data-file", "", "path to tasks.json (defaults to the platform config dir)")
+	showVersion := flag.Bool("version", false, "print the tasq version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("tasq", version)
+		return
+	}
 
 	path := *dataFile
 	if path == "" {

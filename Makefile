@@ -1,9 +1,10 @@
 BINARY := bin/tasq
+VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 .PHONY: build run test vet lint fmt clean
 
 build: ## Build the tasq binary into bin/
-	go build -o $(BINARY) .
+	go build -ldflags "-s -w -X main.version=$(VERSION)" -o $(BINARY) .
 
 run: ## Run tasq directly via go run
 	go run .

@@ -1,5 +1,9 @@
 # tasq
 
+[![Release](https://img.shields.io/github/v/release/sorena-paydar/tasq)](https://github.com/sorena-paydar/tasq/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Go Report Card](https://goreportcard.com/badge/github.com/sorena-paydar/tasq)](https://goreportcard.com/report/github.com/sorena-paydar/tasq)
+
 A rich-feature terminal todo app, built with Go and [Bubble Tea](https://github.com/charmbracelet/bubbletea).
 
 Tasks live in a local JSON file — no server, no database, no account. tasq
@@ -7,7 +11,21 @@ supports priorities, due dates, projects, tags, subtasks/notes, fuzzy
 search, sorting, filtering, and a handful of built-in color themes, all
 from the terminal.
 
-## Install / build
+## Install
+
+### Homebrew (macOS / Linux)
+
+```sh
+brew install sorena-paydar/tap/tasq
+```
+
+### Go
+
+```sh
+go install github.com/sorena-paydar/tasq@latest
+```
+
+### Build from source
 
 Requires Go 1.24.2+ (the minimum required by tasq's Bubble Tea dependencies).
 
@@ -31,6 +49,7 @@ make test    # go test ./...
 ```sh
 tasq                                # uses the default data file location
 tasq --data-file ./my-tasks.json    # use a specific tasks.json
+tasq --version                      # print the version and exit
 ```
 
 By default, tasq stores its data under (in order of precedence):
@@ -144,3 +163,7 @@ tested. `internal/ui` keeps as much logic as possible in plain, testable
 functions (form validation, due-date parsing, sort/filter cycling, etc.)
 separate from Bubble Tea's `Update`/`View`, which are exercised with
 targeted `Model`-level tests rather than full terminal-rendering tests.
+
+## License
+
+[MIT](LICENSE)

@@ -16,8 +16,11 @@ from the terminal.
 ### Homebrew (macOS / Linux)
 
 ```sh
-brew install sorena-paydar/tap/tasq
+brew tap sorena-paydar/tap
+brew install tasq
 ```
+
+(or in one line: `brew install sorena-paydar/tap/tasq`)
 
 ### Go
 

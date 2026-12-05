@@ -6,6 +6,8 @@
 
 A rich-feature terminal todo app, built with Go and [Bubble Tea](https://github.com/charmbracelet/bubbletea).
 
+![tasq demo](demo/demo.gif)
+
 Tasks live in a local JSON file — no server, no database, no account. tasq
 supports priorities, due dates, projects, tags, subtasks/notes, fuzzy
 search, sorting, filtering, and a handful of built-in color themes, all

@@ -1,7 +1,7 @@
 BINARY := bin/tasq
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: build run test vet lint fmt clean
+.PHONY: build run test vet lint fmt clean demo
 
 build: ## Build the tasq binary into bin/
 	go build -ldflags "-s -w -X main.version=$(VERSION)" -o $(BINARY) .
@@ -23,3 +23,6 @@ lint: ## Run golangci-lint (must be installed separately: https://golangci-lint.
 
 clean: ## Remove build artifacts
 	rm -rf bin/
+
+demo: ## Re-record demo/demo.gif (requires vhs: brew install vhs)
+	vhs demo/demo.tape
